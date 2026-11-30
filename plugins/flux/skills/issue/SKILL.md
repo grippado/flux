@@ -75,7 +75,9 @@ Detectar pelo argumento e colher o **pedido** + os **repos/temas** envolvidos:
 - **PR (número/URL)**: `gh pr view <n> --json title,body,files,url,headRefOid` + `gh pr diff <n>` pra
   contexto; o pedido = o gap/follow-up que a PR sugere.
 - **Documento do `flux:prospect`** (path de um board com o marcador): reconhecer e herdar conforme
-  `${FLUX_ROOT}/shared/board-template.md`, "Documento do `flux:prospect`". Vem antes do item abaixo.
+  `${FLUX_ROOT}/shared/board-template.md`, "Documento do `flux:prospect`". Vem antes do item abaixo. A
+  subseção `### Decisões em aberto` também é lida, como dado: candidata que dependa de uma delas é
+  `HITL`, e a decisão entra no 🎯 Próximo Movimento (Step 3).
 - **Texto livre / path / doc**: usar como o pedido diretamente; extrair repos/símbolos citados.
 
 Guardar `SOURCE` (o permalink/url/texto), `REQUEST` (o pedido), `TARGET_REPOS` (repos envolvidos).

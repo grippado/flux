@@ -185,7 +185,7 @@ Cada elo declara a sua, mas o padrão é este:
 | `flux:build` | O motor de execução do repo inteiro (a main mantém o board de execução) | `general-purpose` |
 | `flux:equip` | Detecção de stack, leitura de L3 e autoria (suite e motor), em paralelo quando independentes — a main fica com gates, destino e registro | `general-purpose` |
 | `flux:probe` | **Duas unidades.** *Coleta*: um alvo de telemetria por prospector, o da fonte que aquele alvo carimbou (fontes diferentes vão no mesmo bloco). *Cruzamento*: um repo por prospector. A síntese cross-fonte é fan-in e fica na main | `<SENTRY_PROSPECTOR>` / `<DATADOG_PROSPECTOR>` / specialists |
-| `flux:prospect` | **Duas unidades.** *Código*: um repo por prospector. *Web*: um subagente para os links enviados, que recebe só as URLs e a pergunta, sem board nem código. O pré-briefing é fan-in e fica na main | specialists / `Explore` / `general-purpose` |
+| `flux:prospect` | **Duas unidades.** *Código*: um repo por prospector. *Web*: um subagente para os links enviados, com o prompt que o Step 4 do `flux:prospect` define (URLs, pergunta e regras de leitura, sem board nem código). O pré-briefing é fan-in e fica na main | specialists / `Explore` / `general-purpose` |
 | `flux:issue` (prospecção) | **Um repo** por prospector | specialists / `Explore` |
 | `flux:issue` (criação) | **Uma candidata** por agente, em levas de até 3, blockers primeiro | `issue-creator` (sonnet) |
 | `flux:reply` | **Um repo** por prospector + o answerer | `<SLACK_PROSPECTOR>` / `<SLACK_ANSWERER>` |
