@@ -47,9 +47,7 @@ informação já existe para lê-los.
 
 - **T0 — entrada.** Lê só o pedido cru: o texto, os repos citados, os entregáveis enumerados. Serve
   para abortar **antes** de gastar prospecção. Um pedido que já bate um sinal duro em T0 não precisa
-  de apuração para ser recusado: a apuração não vai encolhê-lo. Exceção: quando o `flux:refine` recebe
-  um board do `flux:prospect`, o T0 lê o pedido herdado e as decisões em aberto do pré-briefing, nunca
-  o volume da pesquisa.
+  de apuração para ser recusado: a apuração não vai encolhê-lo.
 - **T1 — apurado.** Roda depois da prospecção, com achados reais em mãos: quantos arquivos, em
   quantos diretórios, quantas slices o plano de fato tem. É o veredito que vale.
 
