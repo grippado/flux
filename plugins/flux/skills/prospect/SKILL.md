@@ -81,6 +81,9 @@ Seguir `${FLUX_ROOT}/shared/flux-context.md`. Extrair: `SPECIALISTS_ROOT`, `REPO
 `VAULT_ROOT`, `VAULT_CTX`, `VAULT_CTX_ROOT`, `NO_EMDASH`, `LINEAR_ORG` (para os links de ticket) e o
 `slack_prospector`, quando a fonte é Slack.
 
+Resolvido o perfil, **emitir o banner** e só então seguir para o Step 1. Degradação descoberta depois
+reemite o banner.
+
 ---
 
 ## Step 1 — Resolver a fonte
