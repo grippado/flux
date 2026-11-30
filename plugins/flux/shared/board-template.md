@@ -115,7 +115,7 @@ Disciplina de links.
 | **review** | `review` | os findings | `pr-review` (doc: `doc-review`) | `YYYY-MM-DD-HHMM-flux-review-pr<N>-<repo-slug>.md`; sem PR, `flux-review-<repo-slug>-<branch-slug>`; doc, `flux-review-doc-<slug>` |
 | **multi-PR** | `land` | as PRs da entrega | `flux-land` | `YYYY-MM-DD-HHMM-flux-land-<slug>.md` |
 | **conversa** | `reply` | as pendências do caso | `thread` | `YYYY-MM-DD-HHMM-flux-reply-<slug-do-caso>.md` |
-| **exploração** | `issue`, `refine`, `probe` | as issues candidatas | `flux-issue` | `YYYY-MM-DD-HHMM-flux-issue-<slug>.md` (ou `flux-probe-<slug>`) |
+| **exploração** | `prospect`, `issue`, `refine`, `probe` | as issues candidatas | `flux-issue` | `YYYY-MM-DD-HHMM-flux-issue-<slug>.md` (ou `flux-probe-<slug>`) |
 | **parecer** (fora de board) | `peek --save` sem board na sessão | não há painel | sem `type` | `YYYY-MM-DD-HHMM-flux-peek-<alvo-slug>.md` em `<dir>/` |
 
 - **O infixo é o verbo que abriu**, para quem lista o `0-inbox/` saber de onde a nota veio. Os
@@ -131,7 +131,7 @@ Disciplina de links.
   `arquivos tocados · checks (verde/total)`. Quando a PR nasce, o board ganha `pr:...` em
   `case_keys` e continua sendo o board do caso: o iterate dessa PR escreve nele.
 - **Exploração**: o board nasce antes do fan-out, com uma linha por repo em `🔧 APURANDO`. O
-  `refine`, o `probe` e o `issue` escrevem no mesmo board do pedido: o `issue` encontra pelo `source`
+  `prospect`, o `refine`, o `probe` e o `issue` escrevem no mesmo board do pedido: o `issue` encontra pelo `source`
   as candidatas que o `refine` deixou em `🟡 RASCUNHADA` e não reprospecta nada.
 - **Conversa**: o caso migra de superfície (helpdesk → DM → canal) e continua o mesmo board, por
   qualquer uma das `surfaces`.
@@ -157,6 +157,7 @@ tags: [board, <build|iterate|review|delivery|slack|issue-draft>, orchestration] 
 pr: <número|null>                     # execução, single-PR, review
 pr_number: <número>                   # review (obrigatório no schema de pr-review)
 ticket: <ID|null>
+context_doc: "flux-prospect/1"        # exploração, quando o prospect rodou; marcador que o refine reconhece
 engine: "<motor que rodou>"           # execução
 engine_kind: nativo                   # nativo | fallback | autonomo
 worktree: "<path>"                    # execução
@@ -228,7 +229,7 @@ provenance:
 | `runs` | lista de runs, ver abaixo | não |
 
 **Enum de `generator`:** `flux-build` · `flux-iterate` · `flux-land` · `flux-issue` · `flux-reply` ·
-`flux-probe` · `flux-refine` · `flux-review` · `flux-peek`. Sempre com hífen; `flux:refine` com
+`flux-probe` · `flux-prospect` · `flux-refine` · `flux-review` · `flux-peek`. Sempre com hífen; `flux:refine` com
 dois-pontos não é valor válido. Verbo novo entra no enum antes de gravar.
 
 **`runs`: quem fez o quê.** Cada sessão acrescenta a sua linha na primeira escrita e depois só
@@ -314,7 +315,8 @@ sendo lido e achado pelo `run.sh resolve-ref`.
    fatos e as origens, a pergunta, as opções apresentadas, o estado (`pendente` ou a escolha) e o
    resultado da ação, conforme `${FLUX_ROOT}/shared/hitl.md`.
 8. **Seções por verbo**, na ordem em que entraram, com uma exceção na exploração: o 📝 Rascunho da
-   issue vem antes do 📐 Refinamento, que vem antes da 🔭 Telemetria (o produto antes do insumo).
+   issue vem antes do 📐 Refinamento, que vem antes do ⛏️ Pré-briefing e da 🔭 Telemetria (o produto
+   antes do insumo).
 
 **Regra do painel:** nenhuma outra seção lista as unidades de trabalho com colunas de status. As
 únicas outras tabelas permitidas são a Timeline e o 🧭 Rastro do caso, que são cronologia.
@@ -397,6 +399,10 @@ Cada verbo que roda no board acrescenta a sua seção, abaixo das comuns, com H2
   §3 Plano (slices em prosa, grafo de bloqueio, AFK/HITL), §4 Veredito de escopo
   (`scope-gate.md`). Na recusa, §3 traz o corte proposto e §4 o encaminhamento. Fica **depois** do
   7-sexies: o produto vem antes do insumo.
+- **⛏️ Pré-briefing** *(exploração, seção 7-nonies, quando o prospect rodou)*: H2
+  `## ⛏️ Pré-briefing · <caso>` com as subseções Pedido, Contexto e problema, Pesquisa externa, Decisões
+  em aberto e Lacunas, sempre nesta ordem; vazia recebe `n/d` e o motivo. Cada afirmação da web leva URL
+  e data da consulta. Achados de código ficam só na 🔬 Achados. Fica depois do 📐 Refinamento.
 - **🔭 Telemetria** *(exploração, seção 7-octies, quando o probe rodou)*: uma subseção por fonte, com
   §1 Denominador (o que foi agregado de quanto existe, a janela), §2 Distribuições (contagem e %),
   §3 Números e correlações (percentis com denominador, correlação em faixa), §4 Plausibilidade (as

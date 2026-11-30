@@ -221,6 +221,9 @@ Dois princípios sustentam isso:
                              ┆ sugeridos antes, exigidos por nada
                              ▼
         ideia / thread / bug relatado / link de telemetria
+                    ┆
+                    ┆ (opcional) flux:prospect: junta insumos num board;
+                    ┆ o handoff é flux:refine <path do board>
                     │
         ┌───────────┼───────────┬───────────┐
         │(opcional) │(opcional) │ (direto)  │
@@ -312,6 +315,7 @@ ponto para transformar um caso em comunicação embasada, não apenas depois do 
 
 | Comando | Entrada | Saída | Escreve? |
 |---------|---------|-------|----------|
+| [`flux:prospect`](plugins/flux/skills/prospect/SKILL.md) | ideia, thread do Slack, PR, ticket, com links web enviados | pré-briefing no board de exploração: insumos do código, das fontes e dos links, **sem busca na web** | vault; **nunca** escreve PRD ou TRD, **nunca** cria issue |
 | [`flux:probe`](plugins/flux/skills/probe/SKILL.md) | alvo(s) de telemetria (Sentry, Datadog) | dossiê quantificado: distribuições, percentis, plausibilidade, cliente contra servidor e o cruzamento com o código | vault; **nunca** cria issue, **nunca** muda estado na fonte |
 | [`flux:refine`](plugins/flux/skills/refine/SKILL.md) | ideia, thread do Slack, bug, ticket | PRD + TRD + plano de slices no board, embasados em código real | vault; **nunca** cria issue |
 | [`flux:issue`](plugins/flux/skills/issue/SKILL.md) | thread do Slack, texto livre, PR | issue de alta qualidade, embasada via specialists | rascunho no vault; cria no Linear só após aprovação |
@@ -343,6 +347,7 @@ degradação e nunca como diagnóstico.
 - **`review` vs `iterate`** — `review` produz o parecer. `iterate` consome pareceres (inclusive de bots e humanos), verifica cada alegação **contra o código real**, aplica o que procede e defende o que não procede.
 - **`build` vs `/workflow` do repo** — `build` é o dispatcher: resolve repo e motor. O `/workflow` do repo é o motor: conhece os próprios testes, gates e padrão de PR. `build` nunca reimplementa motor.
 - **`iterate` vs `land`** — `iterate` fecha **uma** PR. `land` orquestra **N** PRs de uma entrega e delega o merge-ready de cada uma ao `iterate`.
+- **`prospect` vs `probe` e `refine`** — `prospect` junta *o que já se sabe* sobre uma ideia (código, fontes passadas e links enviados) e não conclui nada. `probe` mede produção. `refine` decide escopo e escreve PRD, TRD e plano, e herda o board do `prospect` quando recebe o path dele.
 - **`probe` vs `refine`** — `probe` responde *o que está acontecendo em produção*, medindo eventos. `refine` responde *por que isto importa e por onde começar*, medindo escopo. Um bug de produção passa naturalmente pelos dois, nessa ordem, e os dois escrevem no mesmo board.
 - **`refine` vs `issue`** — `refine` responde *por que isto importa, onde encosta e por onde começar*, e pode **recusar** o pedido por tamanho. `issue` escreve o corpo da issue e a cria no tracker. Rodando os dois, o board é um só e a prospecção não se repete; rodando só o `issue`, nada se perde além do PRD e do TRD.
 
@@ -369,6 +374,7 @@ flux/
     │   ├── sentry-prospector.md    agrega os eventos de uma issue de telemetria (sonnet, fan-out)
     │   └── datadog-prospector.md   interroga logs/APM do backend por pergunta (sonnet, fan-out)
     ├── skills/                     ← os verbos (globais, context-agnósticos)
+    │   ├── prospect/               opcional, ponto de partida: insumos antes do refinamento
     │   ├── probe/                  opcional, antes do ciclo: investiga telemetria de produção
     │   ├── refine/                 opcional, antes do ciclo: fast SDD numa rodada
     │   ├── issue/  build/  peek/
