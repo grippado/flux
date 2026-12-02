@@ -1,5 +1,16 @@
 {
   "latest": {
+    "version": "1.55.9",
+    "tag": "v1.55.9",
+    "published_at": "2026-12-02T21:05:26Z",
+    "html_url": "https://github.com/grippado/flux/releases/tag/v1.55.9",
+    "summary": {
+      "en": "🐛 fix(review): gate de aviso no canal do Slack vira passo 8d e todo desfecho declara o resultado (LAB-458)",
+      "pt": "🐛 fix(review): gate de aviso no canal do Slack vira passo 8d e todo desfecho declara o resultado (LAB-458)"
+    },
+    "changelog_source": "tag_message"
+  },
+  "previous": {
     "version": "1.55.8",
     "tag": "v1.55.8",
     "published_at": "2026-12-02T17:09:55Z",
@@ -7,17 +18,6 @@
     "summary": {
       "en": "Approve gate in review lists priorities before everything, like the other verdicts; the menu fallback and the per-gate token rule now live in one place.",
       "pt": "O gate de aprovar do review põe só prioridades antes de tudo, como os demais vereditos; a queda do menu e a regra de token por gate ficam numa fonte só."
-    },
-    "changelog_source": "tag_message"
-  },
-  "previous": {
-    "version": "1.55.7",
-    "tag": "v1.55.7",
-    "published_at": "2026-11-26T18:58:03Z",
-    "html_url": "https://github.com/grippado/flux/releases/tag/v1.55.7",
-    "summary": {
-      "en": "Gates never resolve by focus or timeout; Codex uses typed menus. Release also includes #110: specialists assess PR merge conflicts before iterate resumes.",
-      "pt": "Gate nunca é escolhido por foco ou tempo; no Codex, a resposta é digitada. A publicação inclui a #110: especialistas avaliam conflitos de merge antes de o iterate continuar."
     },
     "changelog_source": "tag_message"
   },
