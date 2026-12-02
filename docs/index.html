@@ -3,186 +3,313 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Flux is one workflow for Claude Code, Cursor, and Codex.">
-  <title>Flux — One workflow. Every harness.</title>
-  <link rel="icon" href="dark-fill.svg" type="image/svg+xml" media="(prefers-color-scheme: dark)">
-  <link rel="icon" href="light-fill.svg" type="image/svg+xml" media="(prefers-color-scheme: light)">
-  <link rel="icon" href="favicon-32.png" sizes="32x32">
+  <meta id="page-description" name="description" content="A shared workflow family for Claude Code, Cursor, and Codex, with explicit boundaries and human-owned merge decisions.">
+  <title>Flux — From request to merge-ready</title>
+  <link rel="icon" href="flux-icon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="styles.css">
-  <style>
-    .family-links{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:30px}.family-link{display:flex;align-items:center;gap:14px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);text-decoration:none}.family-link img{width:42px;height:42px;object-fit:contain;border-radius:10px}.family-link strong{display:block}.family-link small{color:var(--muted)}.glabs-banner{margin-top:28px}.glabs-banner img{width:90px;height:90px;object-fit:contain;border-radius:0}.workflow-head{display:flex;justify-content:space-between;gap:30px;align-items:end;margin-bottom:28px}.workflow-head p{color:var(--muted);max-width:560px}.workflow-note{color:var(--muted);font-size:.85rem;margin:34px 0 0}.workflow-note strong{color:var(--violet)}
-    :root{--h-claude:#D97757;--h-claude-fg:#E8A183;--h-cursor:#F7F7F4;--h-cursor-fg:#E4E2DC;--h-codex:#10A37F;--h-codex-fg:#3ECFA6}
-    html[data-theme=light]{--h-claude:#C15F3C;--h-claude-fg:#96442A;--h-cursor:#26251E;--h-cursor-fg:#26251E;--h-codex:#10A37F;--h-codex-fg:#0A6B53}
-    .badge{display:inline-flex;align-items:center;padding:3px 8px;border-radius:5px;font-size:.74rem;font-weight:600;letter-spacing:-.01em;line-height:1.45;white-space:nowrap;vertical-align:1px}
-    .badge-lg{font-size:1.15rem;padding:7px 13px;border-radius:8px;font-weight:750;letter-spacing:-.035em}
-    .badge-claude{background:color-mix(in srgb,var(--h-claude) 17%,transparent);color:var(--h-claude-fg)}
-    .badge-cursor{background:color-mix(in srgb,var(--h-cursor) 12%,transparent);color:var(--h-cursor-fg)}
-    .badge-codex{background:color-mix(in srgb,var(--h-codex) 18%,transparent);color:var(--h-codex-fg)}
-    .flow{margin-top:6px}.flow-row{display:grid;grid-template-columns:52px 1fr;gap:22px}.flow-rail{position:relative;display:grid;justify-items:center}.flow-rail::before{content:"";position:absolute;top:0;bottom:0;width:2px;background:var(--line)}.flow-row:first-of-type .flow-rail::before{top:26px}.flow-row.is-last .flow-rail::before{bottom:calc(100% - 26px)}.flow-dot{position:relative;z-index:1;margin-top:9px;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:var(--panel-2);border:1px solid var(--line);color:var(--violet);font-size:.7rem;font-weight:800;letter-spacing:-.02em}.flow-row.is-node .flow-dot{background:var(--violet-strong);border-color:var(--violet-strong);color:#fff}.flow-body{padding-bottom:20px;min-width:0}
-    .flow-pill{border:1px dashed var(--line);border-radius:12px;padding:14px 18px;color:var(--muted);font-size:.86rem;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.flow-pill b{color:var(--ink);font-size:.95rem}.flow-pill.artifact{border-style:solid;border-color:color-mix(in srgb,var(--green),var(--line) 55%)}.flow-pill.artifact b{color:var(--green)}
-    .flow-pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}.flow-split{color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.14em;margin:0 0 10px}
-    .command-card{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:22px}.command-card h3{margin:0 0 8px;display:flex;align-items:center;gap:9px;flex-wrap:wrap}.command-card h3 a{text-decoration:none}.command-card p{color:var(--muted);font-size:.9rem}.command-meta{display:grid;grid-template-columns:90px 1fr;gap:5px 12px;font-size:.78rem;border-top:1px solid var(--line);padding-top:14px}.command-meta dt{color:var(--violet);font-weight:700}.command-meta dd{margin:0;color:var(--muted)}
-    .card-note{color:var(--muted);font-size:.72rem;line-height:1.5;margin:2px 0 0}
-    .releases{margin-top:38px;border-top:1px solid var(--line);padding-top:28px}.releases .eyebrow{margin:0 0 14px}.release-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}.release{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:16px 18px}.release-label{margin:0;color:var(--muted);font-size:.66rem;text-transform:uppercase;letter-spacing:.12em;font-weight:800}.release-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:9px 0 7px}.release-num{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:1rem;font-weight:700;letter-spacing:-.02em}.release-date{color:var(--muted);font-size:.72rem}.release-summary{margin:0;color:var(--muted);font-size:.83rem;line-height:1.55}.release-all{margin:16px 0 0;font-size:.78rem}@media(max-width:640px){.release-grid{grid-template-columns:1fr}}
-    .tag{font-size:.62rem;text-transform:uppercase;letter-spacing:.12em;font-weight:800;padding:3px 7px;border-radius:6px;border:1px solid var(--line);color:var(--muted)}.tag.proposed{border-color:var(--violet);color:var(--violet)}.tag.standalone{border-color:color-mix(in srgb,var(--green),var(--line) 40%);color:var(--green)}.tag.setup{border-color:var(--violet);color:var(--violet)}
-    .command-card.is-proposed{border-style:dashed}.command-card.is-standalone{border-color:color-mix(in srgb,var(--green),var(--line) 55%)}.command-card.is-setup{border-color:color-mix(in srgb,var(--violet),var(--line) 55%)}.command-card.is-optional{border-style:dashed;border-color:color-mix(in srgb,var(--violet),var(--line) 65%);background:color-mix(in srgb,var(--panel),transparent 25%)}.tag.optional{border-style:dashed;border-color:color-mix(in srgb,var(--violet),var(--line) 35%);color:var(--violet)}.flow-dot.is-optional{background:var(--panel-2);border-style:dashed;border-color:color-mix(in srgb,var(--violet),var(--line) 35%);color:var(--violet)}.flow-row.is-optional .flow-rail::before{background:repeating-linear-gradient(to bottom,var(--line) 0 6px,transparent 6px 12px)}
-    .flux-glyph{display:inline-block;width:17px;height:17px;vertical-align:-3px;margin-right:8px;background:url("dark-outline.svg") center/contain no-repeat}html[data-theme=light] .flux-glyph{background-image:url("light-outline.svg")}.footer-brand{display:inline-flex;align-items:center}
-    .glabs-mark{display:block;width:90px;height:90px;background:url("glabs/dark-fill.svg") center/contain no-repeat}html[data-theme=light] .glabs-mark{background-image:url("glabs/light-fill.svg")}
-    .violeeter-mark{width:42px;height:42px;background:url("violeeter-dark.svg") center/contain no-repeat}html[data-theme=light] .violeeter-mark{background-image:url("violeeter-light.svg")}
-    .flux-mark{background:url("dark-fill.svg") center/contain no-repeat;font-size:0;color:transparent}html[data-theme=light] .flux-mark{background-image:url("light-fill.svg")}
-    .flow-source{margin-top:30px;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:16px 20px}.flow-source summary{cursor:pointer;color:var(--muted);font-size:.82rem}.flow-source pre{margin:14px 0 0;overflow:auto;color:var(--muted);font-size:.78rem;line-height:1.7}.harness-cta{border:1px solid var(--violet-strong);background:linear-gradient(120deg,var(--panel),color-mix(in srgb,var(--violet-strong),var(--panel) 88%));border-radius:16px;padding:38px;display:flex;justify-content:space-between;align-items:center;gap:30px}.harness-cta p{color:var(--muted);max-width:650px}.harness-cta ul{color:var(--muted);margin:14px 0 0;padding-left:18px}.harness-cta li::marker{color:var(--violet)}@media(max-width:800px){.workflow-head,.harness-cta{display:block}.flow-pair{grid-template-columns:1fr}.harness-cta .button{margin-top:18px}}@media(max-width:520px){.family-links{grid-template-columns:1fr}.flow-row{grid-template-columns:34px 1fr;gap:14px}.flow-dot{width:26px;height:26px;border-radius:9px;font-size:.6rem}.command-card{padding:18px}.command-meta{grid-template-columns:1fr;gap:2px}.command-meta dd{margin-bottom:8px}}
-  </style>
+  <link rel="preload" href="fonts/inter-latin-ext-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <script>document.documentElement.dataset.theme=localStorage.getItem('flux-theme')||'dark'</script>
 </head>
 <body>
-  <header class="site-header">
-    <a class="brand" href="#top" aria-label="Flux home"><span class="flux-mark" aria-hidden="true"></span><span>flux</span></a>
-    <nav aria-label="Main navigation">
+  <a class="skip-link" href="#main" data-i18n="skipLink">Skip to content</a>
+
+  <header class="site-header" id="top">
+    <a class="brand" href="#top" aria-label="Flux home">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span>Flux</span>
+    </a>
+
+    <nav class="nav-desktop" aria-label="Primary navigation" data-i18n-aria="navLabel">
+      <a href="#current" data-i18n="navCurrent">Workflow</a>
+      <a href="#contract" data-i18n="navContract">Control</a>
+      <a href="#roadmap" data-i18n="navRoadmap">Roadmap</a>
       <a href="#install" data-i18n="navInstall">Install</a>
-      <a href="docs.html">Docs</a>
-      <a href="#contribute" data-i18n="navContribute">Contribute</a>
+      <a href="docs.html" data-i18n="navDocs">Docs</a>
     </nav>
+
+    <details class="nav-mobile">
+      <summary data-i18n="navMenu">Menu</summary>
+      <nav aria-label="Primary navigation" data-i18n-aria="navLabel">
+        <a href="#current" data-i18n="navCurrent">Workflow</a>
+        <a href="#contract" data-i18n="navContract">Control</a>
+        <a href="#roadmap" data-i18n="navRoadmap">Roadmap</a>
+        <a href="#install" data-i18n="navInstall">Install</a>
+        <a href="docs.html" data-i18n="navDocs">Docs</a>
+        <a href="#contribute" data-i18n="navContribute">Contribute</a>
+        <a href="https://github.com/grippado/flux" data-i18n="navGitHub">GitHub</a>
+      </nav>
+    </details>
+
     <div class="header-actions">
       <label class="sr-only" for="language" data-i18n="languageLabel">Language</label>
-      <select id="language">
-        <option value="en">EN</option><option value="pt">PT</option><option value="es">ES</option><option value="de">DE</option>
+      <select id="language" name="language">
+        <option value="en">EN</option>
+        <option value="pt">PT</option>
+        <option value="es">ES</option>
+        <option value="de">DE</option>
       </select>
-      <button id="theme" class="icon-button" type="button" aria-label="Toggle color theme">☼</button>
+      <button id="theme" class="theme-toggle" type="button" aria-label="Switch color theme" title="Switch color theme" data-i18n-aria="themeLabel" data-i18n-title="themeLabel">◐</button>
+      <a class="header-github" href="https://github.com/grippado/flux" data-i18n="navGitHub">GitHub</a>
     </div>
   </header>
 
-  <main id="top">
-    <section class="hero wrap">
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <p class="eyebrow"><span class="pulse"></span> open workflow family</p>
-        <h1 data-i18n="heroTitle">One workflow.<br><em>Every harness.</em></h1>
-        <p class="lede" data-i18n="heroLede">Flux carries work from an idea to a shipped change, with the same contracts wherever you run it.</p>
-        <div class="actions"><a class="button primary" href="#install" data-i18n="installCta">Install Flux</a><a class="button quiet" href="https://github.com/grippado/flux" data-i18n="githubCta">View on GitHub ↗</a></div>
+        <p class="eyebrow"><span class="eyebrow-mark" aria-hidden="true"></span><span data-i18n="heroEyebrow">OPEN WORKFLOW FAMILY · THREE HARNESSES</span></p>
+        <h1 id="hero-title"><span data-i18n="heroTitleLine1">From request</span><em data-i18n="heroTitleLine2">to merge-ready.</em></h1>
+        <p class="hero-lede" data-i18n="heroLede">Flux coordinates repo-aware work across Claude Code, Cursor, and Codex. Agents handle judgment; deterministic tools make checks explicit. You approve external writes and decide when to merge.</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="#current" data-i18n="heroPrimary">Inspect today's workflow</a>
+          <a class="text-link" href="#install"><span data-i18n="heroSecondary">Install Flux</span><span aria-hidden="true">↗</span></a>
+        </div>
+        <p class="hero-footnote" data-i18n="heroFootnote">Shared workflow source. Native adapters. Human-owned merge.</p>
       </div>
-      <div class="hero-art" aria-hidden="true">
-        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
-        <div class="cycle-center"><span class="flux-mark" aria-hidden="true"></span><strong>flux</strong><small>one shared core</small></div>
-        <span class="node n1">idea</span><span class="node n2">issue</span><span class="node n3">build</span><span class="node n4">review</span><span class="node n5">iterate</span><span class="node n6">land</span><span class="node n7">reply</span>
-      </div>
+
+      <aside class="control-panel" aria-labelledby="trace-title" data-i18n-aria="traceAria">
+        <div class="control-panel-head">
+          <div>
+            <p class="mono-label" data-i18n="traceLabel">CONTROL CONTRACT</p>
+            <h2 id="trace-title" data-i18n="traceTitle">One step at a time.</h2>
+          </div>
+          <span class="panel-stamp" data-i18n="traceStamp">STATIC EXAMPLE</span>
+        </div>
+        <p class="trace-note" data-i18n="traceNote">A view of the workflow boundaries, not a live session or Flux Runs dashboard.</p>
+        <ol class="trace-list">
+          <li>
+            <span class="trace-index">01</span>
+            <div><h3 data-i18n="tracePreflightTitle">Preflight</h3><p data-i18n="tracePreflightBody">Resolve context and verify declared requirements.</p></div>
+            <span class="trace-state state-check" data-i18n="tracePreflightState">CHECK</span>
+          </li>
+          <li>
+            <span class="trace-index">02</span>
+            <div><h3 data-i18n="traceExecutionTitle">Execution</h3><p data-i18n="traceExecutionBody">The repository's motor owns implementation and checks.</p></div>
+            <span class="trace-state" data-i18n="traceExecutionState">DELEGATED</span>
+          </li>
+          <li>
+            <span class="trace-index">03</span>
+            <div><h3 data-i18n="traceGateTitle">Human gate</h3><p data-i18n="traceGateBody">External actions wait for explicit approval.</p></div>
+            <span class="trace-state state-gate" data-i18n="traceGateState">HITL</span>
+          </li>
+          <li>
+            <span class="trace-index">04</span>
+            <div><h3 data-i18n="traceMergeTitle">Merge</h3><p data-i18n="traceMergeBody">A person makes the final decision.</p></div>
+            <span class="trace-state state-human" data-i18n="traceMergeState">HUMAN</span>
+          </li>
+        </ol>
+        <div class="panel-levels"><span class="mono-label" data-i18n="traceLevelsLabel">PROFILE LEVELS</span><span>FULL</span><span>REDUCED</span><span>THIN</span><span>UNAVAILABLE</span></div>
+      </aside>
     </section>
 
-    <section id="workflow" class="section workflow-section wrap">
-      <div class="workflow-head"><div><p class="eyebrow" data-i18n="mapEyebrow">the map</p><h2 data-i18n="mapTitle">Input first. Commands second.</h2></div><p data-i18n="mapLede">A thread, bug report, or idea is the input. Each step below is a command with a boundary, and the contracts shown mirror the shared skills in the repository. No command silently calls the next one.</p></div>
-      <div class="flow">
+    <section class="section section-rule" id="current" aria-labelledby="current-title">
+      <div class="wrap">
+        <header class="section-heading section-heading-wide">
+          <div><p class="section-index" data-i18n="currentIndex">01 / AVAILABLE TODAY</p><h2 id="current-title" data-i18n="currentTitle">A workflow of explicit handoffs.</h2></div>
+          <p data-i18n="currentLede">Each verb has a boundary. The map below shows available work and handoff options; standalone verbs do not silently start the next step.</p>
+        </header>
 
-        <div class="flow-row"><div class="flow-rail"><span class="flow-dot">00</span></div><div class="flow-body">
-          <article class="command-card is-setup"><h3><a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/map/SKILL.md">flux:map ↗</a> <span class="tag setup" data-i18n="tagSetup">setup</span></h3><p data-i18n="mapCmdDescription">Surveys the whole installation on this machine: agent roots, context manifests, repos, and the three review lenses of each one. Reports what is broken and what would change. Suggested before anything, required by nothing.</p><dl class="command-meta"><dt data-i18n="inputLabel">Input</dt><dd data-i18n="mapCmdInput">nothing (the machine)</dd><dt data-i18n="outputLabel">Output</dt><dd data-i18n="mapCmdOutput">inventory, delta since the last run, and an integrity report with one-click remediation</dd><dt data-i18n="writesLabel">Writes</dt><dd data-i18n="mapCmdWrites">the agents index; repairs run only where you accept them, one by one</dd></dl></article>
-        </div></div>
-
-        <div class="flow-row"><div class="flow-rail"><span class="flow-dot">00</span></div><div class="flow-body">
-          <article class="command-card is-setup"><h3><a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/equip/SKILL.md">flux:equip ↗</a> <span class="tag setup" data-i18n="tagSetup">setup</span></h3><p data-i18n="equipDescription">Equips a repository with what it lacks: an execution motor and a local specialist suite. Runs once per repo, outside the cycle.</p><dl class="command-meta"><dt data-i18n="inputLabel">Input</dt><dd data-i18n="equipInput">a repository</dd><dt data-i18n="outputLabel">Output</dt><dd data-i18n="equipOutput">motor and specialists the repo was missing</dd><dt data-i18n="writesLabel">Writes</dt><dd data-i18n="equipWrites">only where you confirm; never inside the target repo</dd></dl></article>
-        </div></div>
-
-        <div class="flow-row is-node"><div class="flow-rail"><span class="flow-dot">IN</span></div><div class="flow-body">
-          <div class="flow-pill"><b data-i18n="flowInput">Idea, thread, or bug report</b><span data-i18n="flowInputNote">the input that starts the work</span></div>
-        </div></div>
-
-        <div class="flow-row is-optional"><div class="flow-rail"><span class="flow-dot is-optional">OPT</span></div><div class="flow-body">
-          <article class="command-card is-optional"><h3><a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/refine/SKILL.md">flux:refine ↗</a> <span class="tag optional" data-i18n="tagOptional">optional</span></h3><p data-i18n="refineDescription">A fast SDD in a single round: product brief, technical brief, and a sliced plan, all grounded in the real codebase. Measures scope first and refuses what is too large, handing you the proposed cut.</p><dl class="command-meta"><dt data-i18n="inputLabel">Input</dt><dd data-i18n="refineInput">the same idea, thread, or bug</dd><dt data-i18n="outputLabel">Output</dt><dd data-i18n="refineOutput">brief, contracts, and ordered slices; or a reasoned refusal</dd><dt data-i18n="writesLabel">Writes</dt><dd data-i18n="refineWrites">vault only; never creates an issue</dd></dl></article>
-        </div></div>
-
-        <div class="flow-row"><div class="flow-rail"><span class="flow-dot">01</span></div><div class="flow-body">
-          <article class="command-card"><h3><a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/issue/SKILL.md">flux:issue ↗</a></h3><p data-i18n="issueDescription">Turns free-form context into an issue grounded in the real codebase.</p><dl class="command-meta"><dt data-i18n="inputLabel">Input</dt><dd data-i18n="issueInput">thread, text, PR</dd><dt data-i18n="outputLabel">Output</dt><dd data-i18n="issueOutput">issue draft; Linear only after approval</dd><dt data-i18n="writesLabel">Writes</dt><dd data-i18n="issueWrites">vault draft, optional tracker issue</dd></dl></article>
-        </div></div>
-
-        <div class="flow-row"><div class="flow-rail"><span class="flow-dot">02</span></div><div class="flow-body">
-          <article class="command-card"><h3><a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/build/SKILL.md">flux:build ↗</a></h3><p data-i18n="buildDescription">Dispatches implementation to the repository’s native execution motor.</p><dl class="command-meta"><dt data-i18n="inputLabel">Input</dt><dd data-i18n="buildInput">ticket or description + repo</dd><dt data-i18n="outputLabel">Output</dt><dd data-i18n="buildOutput">code and PR draft</dd><dt data-i18n="writesLabel">Writes</dt><dd data-i18n="buildWrites">dedicated worktree via repo motor</dd></dl></article>
-        </div></div>
-
-        <div class="flow-row is-node"><div class="flow-rail"><span class="flow-dot">PR</span></div><div class="flow-body">
-          <div class="flow-pill artifact"><b data-i18n="flowPr">One or more pull requests</b><span data-i18n="flowPrNote">from here on, the path depends on how many</span></div>
-        </div></div>
-
-        <div class="flow-row"><div class="flow-rail"><span class="flow-dot">03</span></div><div class="flow-body">
-          <p class="flow-split" data-i18n="flowSplitLens">two lenses, same target — pick by how formal the pass needs to be</p>
-          <div class="flow-pair">
-            <article class="command-card"><h3><a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/peek/SKILL.md">flux:peek ↗</a></h3><p data-i18n="peekDescription">A fast, read-only lens for a tree, diff, branch, PR, document, or path.</p><dl class="command-meta"><dt data-i18n="inputLabel">Input</dt><dd data-i18n="peekInput">working tree, range, PR, doc, path</dd><dt data-i18n="outputLabel">Output</dt><dd data-i18n="peekOutput">holistic report in chat</dd><dt data-i18n="writesLabel">Writes</dt><dd data-i18n="peekWrites">nothing, except explicit `--save`</dd></dl></article>
-            <article class="command-card"><h3><a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/review/SKILL.md">flux:review ↗</a></h3><p data-i18n="reviewDescription">Produces a formal review by reconciling the holistic lens with specialists.</p><dl class="command-meta"><dt data-i18n="inputLabel">Input</dt><dd data-i18n="reviewInput">PR or document</dd><dt data-i18n="outputLabel">Output</dt><dd data-i18n="reviewOutput">structured review artifact</dd><dt data-i18n="writesLabel">Writes</dt><dd data-i18n="reviewWrites">vault; posts only after approval</dd></dl></article>
+        <div class="workflow-map">
+          <div class="workflow-map-head"><span class="mono-label" data-i18n="mapLabel">CURRENT WORKFLOW</span><span class="map-caption" data-i18n="mapCaption">Manual handoffs · no implicit chain</span></div>
+          <div class="flow-steps" aria-label="Current workflow map" data-i18n-aria="flowAria">
+            <article class="flow-step">
+              <p class="step-index">01</p><h3 data-i18n="stepInputTitle">Input</h3><p data-i18n="stepInputBody">Idea, Slack thread, bug, ticket, or PR.</p>
+            </article>
+            <article class="flow-step flow-step-optional">
+              <p class="step-index" data-i18n="stepOptionalIndex">OPTIONAL</p><h3><code>refine</code></h3><p data-i18n="stepRefineBody">Fast SDD: PRD, TRD, and a sliced plan. Direct use remains possible.</p>
+            </article>
+            <article class="flow-step">
+              <p class="step-index">02</p><h3><code>issue</code></h3><p data-i18n="stepIssueBody">Code-grounded issue draft; tracker creation waits for approval.</p>
+            </article>
+            <article class="flow-step">
+              <p class="step-index">03</p><h3><code>build</code></h3><p data-i18n="stepBuildBody">Dispatches implementation to the repository's execution motor.</p>
+            </article>
+            <article class="flow-step">
+              <p class="step-index">04</p><h3 data-i18n="stepReviewTitle">Review / iterate</h3><p data-i18n="stepReviewBody">Read-only peek or formal review; iterate closes the PR loop.</p>
+            </article>
+            <article class="flow-step flow-step-human">
+              <p class="step-index">05</p><h3 data-i18n="stepMergeTitle">Merge-ready</h3><p data-i18n="stepMergeBody">Flux prepares the handoff. A human decides the merge.</p>
+            </article>
           </div>
-        </div></div>
-
-        <div class="flow-row"><div class="flow-rail"><span class="flow-dot">04</span></div><div class="flow-body">
-          <p class="flow-split" data-i18n="flowSplitScale">one PR, or a delivery made of many</p>
-          <div class="flow-pair">
-            <article class="command-card"><h3><a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/iterate/SKILL.md">flux:iterate ↗</a></h3><p data-i18n="iterateDescription">Closes the loop on one PR: verifies findings, applies corrections, responds, and watches CI. Run up to three independently in parallel; above that, use `land`.</p><dl class="command-meta"><dt data-i18n="inputLabel">Input</dt><dd data-i18n="iterateInput">one PR</dd><dt data-i18n="outputLabel">Output</dt><dd data-i18n="iterateOutput">one PR ready, with replies and CI state</dd><dt data-i18n="writesLabel">Writes</dt><dd data-i18n="iterateWrites">worktree, commits, push, GitHub actions</dd></dl></article>
-            <article class="command-card"><h3><a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/land/SKILL.md">flux:land ↗</a></h3><p data-i18n="landDescription">Coordinates a delivery made of multiple PRs, delegating per-PR iteration and emitting a merge-ready go/no-go.</p><dl class="command-meta"><dt data-i18n="inputLabel">Input</dt><dd data-i18n="landInput">issue or multi-PR feature</dd><dt data-i18n="outputLabel">Output</dt><dd data-i18n="landOutput">topological order and multi-PR verdict</dd><dt data-i18n="writesLabel">Writes</dt><dd data-i18n="landWrites">keeps PRs ready; never merges</dd></dl></article>
-          </div>
-        </div></div>
-
-        <div class="flow-row is-node"><div class="flow-rail"><span class="flow-dot">✓</span></div><div class="flow-body">
-          <div class="flow-pill artifact"><b data-i18n="flowReady">Merge-ready</b><span data-i18n="flowReadyNote">the human decides the merge; no command does it</span></div>
-        </div></div>
-
-        <div class="flow-row is-last"><div class="flow-rail"><span class="flow-dot">∞</span></div><div class="flow-body">
-          <p class="flow-split" data-i18n="flowSplitStandalone">two standalone lanes — call either one at any point in the work</p>
-          <div class="flow-pair">
-            <article class="command-card is-standalone"><h3><a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/probe/SKILL.md">flux:probe ↗</a> <span class="tag standalone" data-i18n="tagStandalone">any point</span></h3><p data-i18n="probeDescription">A standalone investigation lane: turns production telemetry into a quantified dossier, tests the current explanation against the physics of the numbers, and asks whether the server saw what the client reported.</p><dl class="command-meta"><dt data-i18n="inputLabel">Input</dt><dd data-i18n="probeInput">error tracker issue or observability query</dd><dt data-i18n="outputLabel">Output</dt><dd data-i18n="probeOutput">dossier with denominators, grounded in code</dd><dt data-i18n="writesLabel">Writes</dt><dd data-i18n="probeWrites">vault; never changes state at the source</dd></dl></article>
-            <article class="command-card is-standalone"><h3><a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/reply/SKILL.md">flux:reply ↗</a> <span class="tag standalone" data-i18n="tagStandalone">any point</span></h3><p data-i18n="replyDescription">A standalone communication lane: turn a Slack case into a code-grounded, reviewable draft at any point in the work.</p><dl class="command-meta"><dt data-i18n="inputLabel">Input</dt><dd data-i18n="replyInput">thread permalink</dd><dt data-i18n="outputLabel">Output</dt><dd data-i18n="replyOutput">Slack-safe draft and case board</dd><dt data-i18n="writesLabel">Writes</dt><dd data-i18n="replyWrites">draft/vault; never sends alone</dd></dl></article>
-          </div>
-        </div></div>
-
-      </div>
-      <p class="workflow-note" data-i18n="workflowNote"><strong>Input:</strong> idea, thread, or bug. <strong>One PR:</strong> use `flux:iterate`; up to three can be iterated in parallel. <strong>More than three PRs:</strong> use `flux:land` to coordinate the delivery. <strong>Production bug:</strong> `flux:probe` measures it before anyone writes an issue. <strong>Communication:</strong> `flux:reply` turns the case into a draft. Both are standalone and can be called at any point.</p>
-      <details class="flow-source"><summary data-i18n="sourceSummary">Same flow as a diagram source</summary><pre><code>flowchart TD
-  MAP["flux:map · setup"] -. suggested, never required .-> EQUIP["flux:equip · setup"]
-  EQUIP -. suggested, never required .-> INPUT
-  INPUT([Idea / thread / bug]) --> ISSUE["flux:issue"]
-  ISSUE --> BUILD["flux:build"]
-  BUILD --> PR([one or more PRs])
-  PR --> PEEK["flux:peek · read-only"]
-  PR --> REVIEW["flux:review · formal"]
-  PEEK --> ITERATE["flux:iterate · one PR"]
-  REVIEW --> ITERATE
-  PR --> LAND["flux:land · many PRs"]
-  ITERATE --> READY([merge-ready])
-  LAND --> READY
-  PROBE["flux:probe · standalone"] -. available at any point .-> ISSUE
-  REPLY["flux:reply · standalone"] -. available at any point .-> READY</code></pre></details>
-    </section>
-
-    <section id="install" class="section wrap">
-      <div class="section-intro"><p class="eyebrow">start here</p><h2 data-i18n="installTitle">Pick your native harness.</h2><p data-i18n="installLede">One source of truth, installed where you already work.</p></div>
-      <div class="install-grid">
-        <article class="install-card"><div class="card-top"><span>01</span></div><h3><span class="badge badge-lg badge-claude">Claude Code</span></h3><code>/plugin marketplace add grippado/flux</code><code>/plugin install flux@flux</code><a href="https://github.com/grippado/flux#claude-code">Read the guide<span class="sr-only"> — Claude Code</span> ↗</a></article>
-        <article class="install-card"><div class="card-top"><span>02</span></div><h3><span class="badge badge-lg badge-cursor">Cursor</span></h3><code>git clone github.com/grippado/flux</code><code>scripts/install-cursor.sh</code><a href="https://github.com/grippado/flux#cursor">Read the guide<span class="sr-only"> — Cursor</span> ↗</a></article>
-        <article class="install-card featured"><div class="card-top"><span>03</span></div><h3><span class="badge badge-lg badge-codex">Codex</span></h3><code>codex plugin marketplace add grippado/flux</code><code>codex plugin add flux@flux</code><p class="card-note" data-i18n="codexNote">Install from the repository marketplace, then start a new Codex session.</p><a href="https://github.com/grippado/flux#codex">Read the guide<span class="sr-only"> — Codex</span> ↗</a></article>
-      </div>
-      <div class="releases" id="releases" hidden>
-        <p class="eyebrow" data-i18n="releasesEyebrow">recent releases</p>
-        <div class="release-grid">
-          <div class="release" id="release-latest">
-            <p class="release-label" data-i18n="releasesLatest">latest version</p>
-            <p class="release-head"><a class="release-num" href="https://github.com/grippado/flux/releases"></a><span class="release-date"></span></p>
-            <p class="release-summary"></p>
-          </div>
-          <div class="release" id="release-previous">
-            <p class="release-label" data-i18n="releasesPrevious">previous version</p>
-            <p class="release-head"><a class="release-num" href="https://github.com/grippado/flux/releases"></a><span class="release-date"></span></p>
-            <p class="release-summary"></p>
+          <div class="workflow-bottom">
+            <div><span class="mono-label" data-i18n="chainTodayLabel">CHAIN TODAY</span><p><code>review&gt;iterate</code></p></div>
+            <p data-i18n="chainTodayBody">The current chain skill runs only this sequence. It does not run the planned prospect-to-iterate workflow.</p>
           </div>
         </div>
-        <p class="release-all"><a id="release-all-link" href="https://github.com/grippado/flux/tags" data-i18n="releasesAll">see all versions ↗</a></p>
+
+        <div class="side-lanes">
+          <div class="side-lanes-label"><span class="mono-label" data-i18n="sideLanesLabel">STANDALONE LANES</span><span data-i18n="sideLanesNote">Available at the point their input fits.</span></div>
+          <div class="side-lane"><code>probe</code><span data-i18n="probeBody">Quantifies production telemetry and grounds the investigation in code.</span></div>
+          <div class="side-lane"><code>reply</code><span data-i18n="replyBody">Turns a Slack case into a reviewable draft.</span></div>
+          <div class="side-lane"><code>land</code><span data-i18n="landBody">Coordinates multiple PRs to a merge-ready go/no-go; never merges.</span></div>
+        </div>
+
+        <article class="prospect-state">
+          <div class="prospect-state-meta"><span class="mono-label" data-i18n="prospectEyebrow">OPTIONAL STARTER</span><span class="status-draft" data-i18n="prospectStatus">PR #123 · DRAFT</span></div>
+          <div class="prospect-state-main">
+            <h3><code>prospect</code></h3>
+            <p data-i18n="prospectDescription">Starts from an idea, Slack permalink, PR, or ticket and saves a pre-brief with context, sources, and open gaps. The PR is still in draft; this command is not available yet.</p>
+          </div>
+          <dl class="prospect-contract">
+            <div><dt data-i18n="prospectInputLabel">INPUT</dt><dd data-i18n="prospectInput">Idea, Slack permalink, PR, or ticket.</dd></div>
+            <div><dt data-i18n="prospectOutputLabel">OUTPUT</dt><dd data-i18n="prospectOutput">A structured pre-brief and its vault path. No PRD, TRD, plan, issue, or repo changes.</dd></div>
+            <div><dt data-i18n="prospectHandoffLabel">HANDOFF</dt><dd data-i18n="prospectHandoff">Pass the path manually to `refine`, or skip prospect and use `refine` directly.</dd></div>
+          </dl>
+          <p class="prospect-availability" data-i18n="prospectAvailability">Availability follows merge and distribution of PR #123.</p>
+        </article>
       </div>
     </section>
 
+    <section class="section section-tint" id="contract" aria-labelledby="contract-title">
+      <div class="wrap">
+        <header class="section-heading">
+          <p class="section-index" data-i18n="contractIndex">02 / CONTROL</p>
+          <h2 id="contract-title" data-i18n="contractTitle">Reasoning, checks, and decisions have different owners.</h2>
+          <p data-i18n="contractLede">Flux separates agent judgment from deterministic checks and human approval, so a degraded run or external write is visible before it becomes an action.</p>
+        </header>
 
-    <section class="section tinted"><div class="wrap two-col"><div><p class="eyebrow">native by design</p><h2 data-i18n="nativeTitle">Built in its native harness.</h2></div><div class="copy"><p data-i18n="nativeLede">The Claude plugin was made by Claude. The Cursor plugin was made by Cursor. The Codex plugin was made by Codex. Each adapter respects its host while the workflow contracts remain shared.</p><div class="author-lines"><span><span class="badge badge-claude">Claude</span> → Claude plugin</span><span><span class="badge badge-cursor">Cursor</span> → Cursor plugin</span><span><span class="badge badge-codex">Codex</span> → Codex plugin</span></div></div></div></section>
+        <div class="owner-grid">
+          <article class="owner-row"><span class="owner-number">01</span><div><p class="mono-label" data-i18n="agentLabel">AGENTS</p><h3 data-i18n="agentTitle">Reason and create artifacts</h3><p data-i18n="agentBody">Specialists ground findings in code; the repo's motor handles implementation; review produces a structured verdict.</p></div></article>
+          <article class="owner-row"><span class="owner-number">02</span><div><p class="mono-label" data-i18n="toolsLabel">DETERMINISTIC TOOLS</p><h3 data-i18n="toolsTitle">Check the contract</h3><p data-i18n="toolsBody">Preflight verifies declared requirements. Local scripts validate manifests and records against fixed rules.</p></div></article>
+          <article class="owner-row"><span class="owner-number">03</span><div><p class="mono-label" data-i18n="humanLabel">HUMAN</p><h3 data-i18n="humanTitle">Approve and merge</h3><p data-i18n="humanBody">Creating issues, posting to external services, and merging stay behind explicit approval.</p></div></article>
+        </div>
 
-    <section class="section wrap"><div class="two-col family"><div><p class="eyebrow">not a motor</p><h2 data-i18n="familyTitle">A family of open workflows.</h2></div><div class="copy"><p data-i18n="familyLede">Flux is not a tool tied to one engine. It is a portable set of decisions, boundaries, and handoffs. New harnesses can speak the same language without forking behavior.</p><p class="muted">Violeet is the product. Violeeter is the visual system. Flux is a sibling tool built with the same visual language.</p></div></div></section>
+        <div class="gate-rules">
+          <div class="gate-rule"><span class="state-dot state-dot-ready" aria-hidden="true"></span><div><p class="mono-label" data-i18n="hardLabel">HARD REQUIREMENT MISSING</p><p data-i18n="hardBody">Stop before work or side effects.</p></div><strong data-i18n="hardState">UNAVAILABLE</strong></div>
+          <div class="gate-rule"><span class="state-dot state-dot-degraded" aria-hidden="true"></span><div><p class="mono-label" data-i18n="softLabel">SOFT REQUIREMENT MISSING</p><p data-i18n="softBody">Continue and state the lost capability.</p></div><strong data-i18n="softState">DEGRADED</strong></div>
+          <div class="gate-rule"><span class="state-dot state-dot-human" aria-hidden="true"></span><div><p class="mono-label" data-i18n="approvalLabel">EXTERNAL ACTION</p><p data-i18n="approvalBody">Wait for an explicit choice from the person using Flux.</p></div><strong data-i18n="approvalState">HITL</strong></div>
+        </div>
+        <p class="section-footnote" data-i18n="contractFootnote">Requirements vary by verb, harness, repository, and context. These are the contract states, not a live profile for this browser.</p>
+      </div>
+    </section>
 
-    <section id="contribute" class="section contribution"><div class="wrap contribution-box"><div><p class="eyebrow">make it yours</p><h2 data-i18n="contributeTitle">Bring the next good idea.</h2><p data-i18n="contributeLede">Translations, new commands, agents, accessibility improvements, integrations, and new harnesses all belong in the conversation.</p></div><a class="button primary" href="https://github.com/grippado/flux/issues/new/choose" data-i18n="rfcCta">Choose a contribution path ↗</a></div><div class="wrap rfc-note"><span class="quote-mark">“</span><p data-i18n="rfcNote">Choose a focused template, or open a clear RFC with your own structure, thesis, evidence, alternatives, scope, and acceptance criteria.</p></div></section>
+    <section class="section section-rule" id="capabilities" aria-labelledby="capabilities-title">
+      <div class="wrap capability-layout">
+        <header class="section-heading">
+          <p class="section-index" data-i18n="capabilityIndex">03 / CAPABILITIES</p>
+          <h2 id="capabilities-title" data-i18n="capabilityTitle">The same verb can have a different reach.</h2>
+          <p data-i18n="capabilityLede">Availability depends on the selected verb and the context the harness can resolve. Flux checks the declared needs at invocation time.</p>
+        </header>
+        <div class="capability-list">
+          <div class="capability-item"><span class="capability-state state-available" data-i18n="availableLabel">AVAILABLE</span><p data-i18n="availableBody">All hard requirements are present; the verb can proceed.</p></div>
+          <div class="capability-item"><span class="capability-state state-degraded" data-i18n="degradedLabel">DEGRADED</span><p data-i18n="degradedBody">A soft capability is missing; the output names what was lost.</p></div>
+          <div class="capability-item"><span class="capability-state state-unavailable" data-i18n="unavailableLabel">ABSENT</span><p data-i18n="unavailableBody">A hard requirement is missing; the verb stops before producing partial work.</p></div>
+          <p class="capability-note" data-i18n="capabilityNote">Review coverage also distinguishes FULL, REDUCED, and THIN profiles. A profile is resolved for a command, not promised as a global property.</p>
+        </div>
+      </div>
+    </section>
 
-    <section id="new-harness" class="section wrap"><div class="harness-cta"><div><p class="eyebrow" data-i18n="harnessEyebrow">open invitation</p><h2 data-i18n="harnessTitle">A harness is next.</h2><p data-i18n="harnessLede">Bring Flux to another engine without forking the workflow. A good adapter should preserve the shared skills and contracts while translating resource resolution, delegation, and capability limits into its native runtime.</p><ul><li data-i18n="harnessPointOne">show a real user need and evidence</li><li data-i18n="harnessPointTwo">define the native delegation model</li><li data-i18n="harnessPointThree">document degraded capabilities and acceptance checks</li></ul></div><a class="button primary" href="https://github.com/grippado/flux/issues/new/choose" data-i18n="harnessCta">Choose a proposal type ↗</a></div></section>
+    <section class="section section-tint" id="adapters" aria-labelledby="adapters-title">
+      <div class="wrap">
+        <header class="section-heading section-heading-wide">
+          <div><p class="section-index" data-i18n="adapterIndex">04 / ADAPTATION</p><h2 id="adapters-title" data-i18n="adapterTitle">One workflow source. Native harness adapters.</h2></div>
+          <p data-i18n="adapterLede">The shared skills and contracts stay in one source tree. Each harness keeps its own installation and invocation model.</p>
+        </header>
+        <div class="adapter-list">
+          <div class="adapter-item"><span class="adapter-mark adapter-claude">CC</span><div><h3>Claude Code</h3><p data-i18n="adapterClaude">Plugin marketplace · namespaced skill invocation</p></div><span class="adapter-status" data-i18n="adapterShared">SHARED SOURCE</span></div>
+          <div class="adapter-item"><span class="adapter-mark adapter-cursor">CU</span><div><h3>Cursor</h3><p data-i18n="adapterCursor">Local plugin copy · prefixed command names</p></div><span class="adapter-status" data-i18n="adapterShared">SHARED SOURCE</span></div>
+          <div class="adapter-item"><span class="adapter-mark adapter-codex">CX</span><div><h3>Codex</h3><p data-i18n="adapterCodex">Repository marketplace · native subagent delegation</p></div><span class="adapter-status" data-i18n="adapterShared">SHARED SOURCE</span></div>
+        </div>
+      </div>
+    </section>
 
-    <section class="section wrap umbrella"><div class="glabs-banner"><span class="glabs-mark" role="img" aria-label="[GLabs]"></span></div><div><p class="eyebrow" data-i18n="glabsEyebrow">the wider constellation</p><h2 data-i18n="glabsTitle">Held by <span>[GLabs]</span>.</h2><p data-i18n="glabsLede">[GLabs] is the umbrella that ties the family together in Violeeter’s visual language.</p><div class="family-links"><a class="family-link" href="https://grippado.github.io/violeet/" aria-label="Violeet, the product"><img src="violeet-mark.svg" alt="Violeet logo"><span><strong>Violeet</strong><small data-i18n="violeetReference">the product · direct reference ↗</small></span></a><a class="family-link" href="https://grippado.github.io/violeeter/" aria-label="Violeeter, the visual system"><span class="violeeter-mark" role="img" aria-label="Violeeter"></span><span><strong>Violeeter</strong><small data-i18n="violeeterReference">the visual system · direct reference ↗</small></span></a></div></div></section>
+    <section class="section section-rule" id="evidence" aria-labelledby="evidence-title">
+      <div class="wrap">
+        <header class="section-heading section-heading-wide">
+          <div><p class="section-index" data-i18n="evidenceIndex">05 / EVIDENCE &amp; PRIVACY</p><h2 id="evidence-title" data-i18n="evidenceTitle">Local records stay local.</h2></div>
+          <p data-i18n="evidenceLede">Flux does not run its own analytics or telemetry service. A record is created only by the command and option documented below.</p>
+        </header>
+        <div class="evidence-grid">
+          <article class="evidence-block">
+            <p class="mono-label" data-i18n="runRecordLabel">OPTIONAL REVIEW RECORD</p>
+            <h3><code>flux review &lt;PR&gt; --record</code></h3>
+            <p data-i18n="runRecordBody">For review only. It writes a private local record under `~/.flux/runs/` when explicitly requested. Flux does not upload or sync it; transcripts and raw command output are excluded.</p>
+            <p><a class="inline-link" href="https://github.com/grippado/flux/blob/main/PRIVACY.md" data-i18n="privacyDetails">Read the privacy contract</a><span aria-hidden="true">↗</span></p>
+          </article>
+          <article class="evidence-block">
+            <p class="mono-label" data-i18n="sitePrivacyLabel">THIS WEBSITE</p>
+            <h3 data-i18n="sitePrivacyTitle">Static, first-party assets.</h3>
+            <p data-i18n="sitePrivacyBody">No analytics, telemetry, crash reporting, usage tracking, or cookies. The only browser storage is your language and light/dark preference.</p>
+            <p class="mono-note" data-i18n="sitePrivacyNote">`flux-lang` · `flux-theme` · same-origin script</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-roadmap" id="roadmap" aria-labelledby="roadmap-title">
+      <div class="wrap">
+        <header class="section-heading section-heading-wide">
+          <div><p class="section-index" data-i18n="roadmapIndex">PLANNED / FLUX 2.0</p><h2 id="roadmap-title" data-i18n="roadmapTitle">The next sequence is a plan.</h2></div>
+          <p data-i18n="roadmapLede">These are future integrations. The current workflow and its availability are described above; this roadmap does not change today's behavior.</p>
+        </header>
+        <div class="roadmap-list">
+          <article class="roadmap-item">
+            <span class="roadmap-number">01</span><div><p class="mono-label" data-i18n="roadmapChainLabel">MAIN CHAIN · PLANNED</p><h3 class="roadmap-sequence"><code>prospect</code><span>→</span><code>refine</code><span>→</span><code>issue</code><span>→</span><code>build</code><span>→</span><code>review</code><span>→</span><code>iterate</code></h3><p data-i18n="roadmapChainBody">A future `chain` would coordinate the sequence and stop before merge; a human still decides the merge. Today's chain only runs `review>iterate`.</p></div>
+          </article>
+          <article class="roadmap-item">
+            <span class="roadmap-number">02</span><div><p class="mono-label" data-i18n="roadmapLanesLabel">SIDE LANES · PLANNED CONNECTIONS</p><h3 data-i18n="roadmapLanesTitle"><code>probe</code>, <code>reply</code>, and <code>land</code></h3><p data-i18n="roadmapLanesBody">These verbs already exist as independent lanes. The 2.0 plan connects them laterally to the main sequence where they fit.</p></div>
+          </article>
+          <article class="roadmap-item">
+            <span class="roadmap-number">03</span><div><p class="mono-label" data-i18n="roadmapCliLabel">CLI 2.0.0 · PLANNED</p><h3 data-i18n="roadmapCliTitle">A refreshed CLI path</h3><p data-i18n="roadmapCliBody">Planned: `prospect` support, input by file, and a renewed launch banner. Plugin and CLI are both heading toward 2.0.0; whether they ship together remains undecided.</p></div>
+          </article>
+          <article class="roadmap-item">
+            <span class="roadmap-number">04</span><div><p class="mono-label" data-i18n="roadmapVioleetLabel">VIOLEET CMD+K · FUTURE</p><h3 data-i18n="roadmapVioleetTitle">Launch through the CLI</h3><p data-i18n="roadmapVioleetBody">The planned Violeet path runs through the Flux CLI. The CLI assembles the banner and opens the harness with a started session; free-form user text is not passed as a command.</p></div>
+          </article>
+        </div>
+        <p class="roadmap-open"><span class="mono-label" data-i18n="roadmapOpenLabel">STILL OPEN</span><span data-i18n="roadmapOpenBody">Which changes break in 2.0 and how migration works. The plugin and CLI release schedule is not settled.</span></p>
+      </div>
+    </section>
+
+    <section class="section section-rule" id="install" aria-labelledby="install-title">
+      <div class="wrap">
+        <header class="section-heading section-heading-wide">
+          <div><p class="section-index" data-i18n="installIndex">06 / INSTALL</p><h2 id="install-title" data-i18n="installTitle">Choose your native harness.</h2></div>
+          <p data-i18n="installLede">Install the shared Flux source where you already work.</p>
+        </header>
+        <div class="install-list">
+          <article class="install-item">
+            <div class="install-heading"><span class="install-number">01</span><h3>Claude Code</h3><a href="https://github.com/grippado/flux#claude-code" data-i18n="installGuide">Guide ↗</a></div>
+            <pre><code>/plugin marketplace add grippado/flux
+/plugin install flux@flux</code></pre>
+          </article>
+          <article class="install-item">
+            <div class="install-heading"><span class="install-number">02</span><h3>Cursor</h3><a href="https://github.com/grippado/flux#cursor" data-i18n="installGuide">Guide ↗</a></div>
+            <pre><code>git clone https://github.com/grippado/flux ~/code/flux
+~/code/flux/scripts/install-cursor.sh</code></pre>
+          </article>
+          <article class="install-item">
+            <div class="install-heading"><span class="install-number">03</span><h3>Codex</h3><a href="https://github.com/grippado/flux#codex" data-i18n="installGuide">Guide ↗</a></div>
+            <pre><code>codex plugin marketplace add grippado/flux
+codex plugin add flux@flux</code></pre>
+            <p class="install-note" data-i18n="codexInstallNote">Start a new Codex session after installation.</p>
+          </article>
+        </div>
+
+        <section class="release-section" id="releases" aria-labelledby="release-title" hidden>
+          <div class="release-heading"><div><p class="section-index" data-i18n="releaseIndex">RELEASES</p><h3 id="release-title" data-i18n="releaseTitle">Version history</h3></div><a id="release-all-link" href="https://github.com/grippado/flux/tags" data-i18n="releaseAll">All tags ↗</a></div>
+          <div class="release-grid">
+            <article class="release-item" id="release-latest"><p class="mono-label" data-i18n="releaseLatest">LATEST</p><p class="release-head"><a class="release-number" href="https://github.com/grippado/flux/releases"></a><time class="release-date"></time></p><p class="release-summary"></p></article>
+            <article class="release-item" id="release-previous"><p class="mono-label" data-i18n="releasePrevious">PREVIOUS</p><p class="release-head"><a class="release-number" href="https://github.com/grippado/flux/releases"></a><time class="release-date"></time></p><p class="release-summary"></p></article>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section class="section section-tint contribution" id="contribute" aria-labelledby="contribute-title">
+      <div class="wrap contribution-content">
+        <div><p class="section-index" data-i18n="contributeIndex">07 / CONTRIBUTE</p><h2 id="contribute-title" data-i18n="contributeTitle">Bring evidence. Improve a boundary.</h2><p data-i18n="contributeBody">Translations, new commands, accessibility improvements, integrations, and harness adapters start with a focused proposal.</p></div>
+        <a class="button button-primary" href="https://github.com/grippado/flux/issues/new/choose"><span data-i18n="contributeCta">Choose a proposal type</span><span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
   </main>
-  <footer class="site-footer wrap"><span class="footer-brand"><span class="flux-glyph" aria-hidden="true"></span>© 2026 Flux · MIT</span><span>Made for the work between idea and merge.</span><a href="https://github.com/grippado/flux">GitHub ↗</a></footer>
+
+  <footer class="site-footer wrap">
+    <div class="footer-main"><a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"></span><span>Flux</span></a><p data-i18n="footerMeta">Open workflow family · MIT</p></div>
+    <div class="footer-identity"><span data-i18n="footerVioleeter">Built in the Violeeter visual language</span><a href="https://grippado.github.io/violeet/">Violeet ↗</a><a href="https://grippado.github.io/violeeter/">Violeeter ↗</a></div>
+    <nav class="footer-links" aria-label="Footer navigation" data-i18n-aria="footerNavLabel"><a href="docs.html" data-i18n="navDocs">Docs</a><a href="https://github.com/grippado/flux" data-i18n="navGitHub">GitHub</a><a href="https://github.com/grippado/flux/blob/main/PRIVACY.md" data-i18n="footerPrivacy">Privacy</a><a href="#contribute" data-i18n="navContribute">Contribute</a></nav>
+  </footer>
   <script src="script.js"></script>
 </body>
 </html>
