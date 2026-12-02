@@ -10,6 +10,7 @@ requires:
     - file: shared/flux-context.md
     - file: shared/kit-format.md
     - file: shared/slack-directory.md
+    - file: scripts/l3-pr.sh
     - bin: git
   soft:
     - bin: gh
@@ -299,7 +300,7 @@ Roda quando a invocação pediu `--expose-l3`, ou quando o usuário aceitou a of
 escada de alcance (`${FLUX_ROOT}/shared/review-agents.md`, 1b-bis) no fechamento de outro elo.
 
 **O que é.** Um espelho dos agents de review de `<repo>/.claude/agents/` dentro de uma raiz que o
-harness varre, com o `name:` de cada arquivo reescrito para `<slug>-<name>`. Isso é o que torna a
+harness varre, com o `<slug>-` acrescentado ao `name:` quando o prefixo ainda não existe. Isso torna a
 suite do repo invocável de uma sessão ancorada acima dele, que é o modo normal de trabalho de quem
 tem vários repos sob um diretório de workspace.
 
@@ -316,6 +317,8 @@ no 1b-bis, e é lá que ele se mantém. Não repetir aqui.
   checkout do repo alvo — a regra do "Out of scope" vale aqui inteira.
 - **Nada além do `name:` é reescrito.** O corpo do agent é do time que o mantém; reescrever conteúdo
   transformaria um espelho em fork, e o próximo `--expose-l3` teria que decidir entre duas verdades.
+  O prefixo `<slug>-` só é acrescentado quando o nome ainda não começa com ele, tornando a
+  transformação idempotente e evitando nomes como `<slug>-<slug>-repo-owner`.
 - **Proveniência obrigatória.** Gravar no índice o `sha256` do conjunto de origem
   (`l3.mirror.synced_from_sha256`), calculado pela receita do hash do conjunto (1b do
   `${FLUX_ROOT}/shared/review-agents.md`) sobre o diretório de agents do repo. Receita vazia na hora
@@ -412,7 +415,7 @@ resolvido e o esqueleto, e **parar**; nenhum gate abre e nada é escrito.
 ## Step 4e — PR de agents L3 (`--l3-pr`)
 
 Modo próprio, opt-in: roda **depois do Step 1** (o inventário e o banner valem) e **no lugar** dos Steps
-2 a 7. Sob `--from-map` não roda: abre gate, e filho de `map` não tem gate. `--engine-only`,
+2 a 7. Sob `--from-map`, recusa antes de qualquer gate: filho de `map` não abre gates. `--engine-only`,
 `--agents-only`, `--expose-l3` e `--from-kit` junto com ele são ignorados, com uma linha dizendo isso.
 Esses caminhos seguem exatamente como estavam; esta flag não os altera.
 
@@ -422,17 +425,19 @@ publicação. O verbo propõe; quem aprova é a pessoa, em dois gates separados.
 
 **Origem e transformação (fechadas, sem invenção de conteúdo):**
 
-- **Origem** é o resultado da descoberta L3 de **review** do Step 1 (`${FLUX_ROOT}/shared/review-agents.md`,
-  passo 1b), exatamente o mesmo filtro do Step 4b. Agent de execução (`implementation`, `test-runner`,
-  `backend-dev`, `db-migrations`) e agent sem `name:` ficam de fora e entram na lista de excluídos
-  com o motivo. Não reimplementar o filtro aqui.
+- **Origem** é a descoberta L3 de **review** (`${FLUX_ROOT}/shared/review-agents.md`, passo 1b), com
+  os mesmos critérios do Step 4b executados pelo helper. Agent de execução (`implementation`,
+  `test-runner`, `backend-dev`, `db-migrations`) e agent com tools de escrita ficam de fora e entram na
+  lista de excluídos com o motivo. Arquivos sem `name:` não são agents e não entram na lista.
 - **Só arquivo versionado e sem alteração local** entra: o conteúdo é o commitado no `HEAD` do checkout
   de origem. Arquivo não rastreado ou modificado é excluído com esse motivo, para a PR nunca carregar
   texto que o time de origem não tem.
 - **Transformação** é a do Step 4b e nenhuma outra: o `name:` do frontmatter vira `<slug-da-origem>-<name>`
-  e **todo o resto do arquivo é preservado byte a byte**. Corpo, `description`, `tools` e `model` não
-  são reescritos. Consequência dita na prévia: referências por nome a outros agents **dentro do corpo**
-  continuam com o nome original.
+  se ainda não tiver esse prefixo, e **todo o resto do arquivo é preservado byte a byte**. Corpo,
+  `description`, `tools` e `model` não são reescritos. A seleção e a transformação determinísticas são
+  executadas por `bash "${FLUX_ROOT}/scripts/l3-pr.sh"`; o helper aplica os critérios de review do 1b,
+  exclui agents com tools de escrita e não gera conteúdo novo. Consequência dita na prévia: referências
+  por nome a outros agents **dentro do corpo** continuam com o nome original.
 - **Arquivos gerados:** apenas agents, em `.claude/agents/<slug-da-origem>-l3/<path relativo na origem>`.
   **Sem README, sem landing, sem índice, sem qualquer outro arquivo.**
 - Origem sem L3 `disponivel`, ou nenhum elegível depois do filtro: dizer isso e **parar**. Não há o que
@@ -446,23 +451,38 @@ O usuário confirma **os três**, e a confirmação nomeia cada um:
    checkout local do destino, parar e dizer: a escrita acontece numa worktree dele, então este verbo
    não clona por conta própria.
 2. **Base** (`<base>`): a branch default do destino aparece como recomendada, mas a escolha é
-   confirmada, nunca implícita.
+   confirmada, nunca implícita. A ref local deve existir e já estar atualizada para o estado que a
+   pessoa quer propor; o preview não faz fetch.
 3. **Branch de trabalho** (`<branch>`): sugestão `feat/l3-agents-<slug-da-origem>`, confirmada. Branch
-   que já existe no destino, local ou remota, é conflito: parar e pedir outro nome.
+   que já existe nas refs locais ou nas refs remotas em cache do destino é conflito: parar e pedir outro
+   nome. O helper não consulta o remoto antes da autorização; se existir uma branch remota ainda não
+   buscada, o push sem force falha sem sobrescrevê-la, e o commit local fica disponível para continuar
+   com outro nome de branch.
 
 Opção `Cancelar` sempre presente; cancelar aqui encerra sem ter lido nada além do inventário.
 
-**Prévia (somente leitura; é o que o Gate B autoriza).** Montada **antes de qualquer escrita, de qualquer
-`git worktree add` e de qualquer ação remota**, com leituras que não alteram nada (conteúdo da origem,
-árvore da `<base>` do destino, `git ls-tree`/`git show` ou o equivalente de leitura do `gh`). Imprimir,
-nesta ordem:
+**Prévia (somente leitura; é o que o Gate B autoriza).** Resolver os paths locais da origem e do destino
+e então rodar o helper em modo `preview`, **antes de qualquer escrita, de qualquer `git worktree add`
+ou push/PR**:
+
+```bash
+bash "${FLUX_ROOT}/scripts/l3-pr.sh" preview \
+  --source-repo "$SOURCE_CHECKOUT" --source-slug "$SOURCE_SLUG" \
+  --target-checkout "$TARGET_CHECKOUT" --target-repo "$OWNER/$REPO" \
+  --base "$BASE" --branch "$BRANCH"
+```
+
+O script só lê o `HEAD` limpo e versionado da origem, a árvore local da base escolhida, agents que já
+existem na working tree do destino e refs locais; não faz fetch nem chama serviços remotos. Ele imprime
+o hash do plano: guarde o valor de `Plan hash:` e passe exatamente esse valor no Gate B. A base local
+precisa existir e estar no estado confirmado pela pessoa. Imprimir, nesta ordem:
 
 1. **Alvo**: `owner/name`, checkout local, `<base>` e `<branch>` (a branch sairá de `<base>`).
 2. **Paths**: tabela `origem -> destino` dos arquivos propostos, e a lista de **excluídos** com motivo
    (execução, sem `name:`, não versionado ou alterado).
-3. **Conflitos**: path que já existe na `<base>` do destino e `name:` (já prefixado) que já existe entre os agents do
-   destino. **Conflito nunca sobrescreve**: o arquivo é marcado `conflito` e **fica fora da proposta**. Se
-   sobrar zero arquivo, parar. Substituir arquivo existente não é decisão deste fluxo.
+3. **Conflitos**: path ou `name:` (já prefixado) que já existe na `<base>` ou na working tree local do
+   destino. **Conflito nunca sobrescreve**: o arquivo é marcado `conflito` e **fica fora da proposta**.
+   Se sobrar zero arquivo, parar. Substituir arquivo existente não é decisão deste fluxo.
 4. **Diff completo**, unificado, de **todos** os arquivos propostos (arquivo novo contra vazio), sem
    resumir nem truncar. Marcar a linha de `name:` como a única mudança em relação à origem.
 5. **Efeitos de cada autorização**: o Gate B escreve e commita localmente; o Gate C publica.
@@ -480,16 +500,23 @@ fica `nao resolvido`.
 `Cancelar`, ou qualquer resposta que não seja a primeira, **não modifica o repo de destino, não cria
 worktree, branch nem PR**: registrar que cancelou e encerrar. Só a primeira opção continua.
 
-**Escrita (só depois do Gate B).** Em worktree dedicada do destino, branch nova a partir da `<base>`
-(`${FLUX_ROOT}/shared/worktree-discipline.md`, "Branch nova"), **nunca** no checkout que o usuário tem
-aberto:
+**Escrita (só depois do Gate B).** Passar o hash exato da prévia ao helper. `--authorized no` encerra
+sem criar branch, worktree ou arquivo; só `--authorized yes` continua. O helper recalcula a seleção,
+os conflitos e o diff, e para se o hash mudou. Em worktree dedicada do destino, branch nova a partir da
+`<base>` (`${FLUX_ROOT}/shared/worktree-discipline.md`, "Branch nova"), **nunca** no checkout que o
+usuário tem aberto:
 
-1. Atualizar a `<base>` do destino e **recalcular conflitos e diff**. Se divergirem da prévia que o usuário
-   viu (a base andou, um path surgiu), **parar sem escrever** e voltar à prévia: autorização vale para o
-   que foi mostrado.
-2. Escrever só os arquivos da prévia. `git add` desses paths e conferir que o que está staged é
-   exatamente essa lista.
-3. Commitar (Conventional Commits do repo de destino, ou `feat(agents): add <slug-da-origem> L3 review agents` na
+```bash
+bash "${FLUX_ROOT}/scripts/l3-pr.sh" apply \
+  --source-repo "$SOURCE_CHECKOUT" --source-slug "$SOURCE_SLUG" \
+  --target-checkout "$TARGET_CHECKOUT" --target-repo "$OWNER/$REPO" \
+  --base "$BASE" --branch "$BRANCH" --plan-hash "$PLAN_HASH" --authorized yes
+```
+
+O helper cria a branch e worktree e escreve só os arquivos sem conflito. Em seguida:
+
+1. `git add` apenas os paths propostos e confira que o que está staged é exatamente essa lista.
+2. Commitar (Conventional Commits do repo de destino, ou `feat(agents): add <slug-da-origem> L3 review agents` na
    falta de convenção) com o trailer de coautoria do harness da sessão.
 
 Registrar paths escritos, caminho da worktree, branch e SHA do commit, conforme
@@ -502,16 +529,19 @@ título e o corpo da PR, e que será **draft**. Single-select:
 - **Question:** `Fazer push de \`<branch>\` e abrir PR draft em \`<owner/name>\` contra \`<base>\`?`
 - **Options:** `Publicar (Recomendado)` / `Parar aqui`.
 
-`Parar aqui` deixa o commit local e imprime como publicar ou descartar à mão. Só `Publicar` roda:
+`Parar aqui` deixa o commit local e imprime como publicar ou descartar à mão. Só `Publicar` chama o
+helper com `--authorized yes --execute`:
 
 ```bash
-git push -u origin <branch>
-gh pr create --draft --repo <owner/name> --base <base> --head <branch> \
-  --title "<titulo>" --body-file <arquivo-de-corpo>
+bash "${FLUX_ROOT}/scripts/l3-pr.sh" publish --authorized yes --execute \
+  --worktree "$WORKTREE" --target-repo "$OWNER/$REPO" --base "$BASE" \
+  --branch "$BRANCH" --title "$TITLE" --body-file "$BODY_FILE"
 ```
 
-O repo, a base e a branch são **os da prévia**, sem recalcular nada a essa altura. Sem `gh` ou sem
-permissão de push: dizer, parar com o commit local e imprimir os comandos. Não há fork automático. O
+O script chama `git push -u origin <branch>` e `gh pr create --draft --repo <owner/name> --base <base>
+--head <branch>`, usando os valores explícitos da prévia. O repo, a base e a branch são **os da prévia**,
+sem recalcular nada a essa altura. Sem `gh` ou sem permissão de push: dizer, parar com o commit local e
+imprimir os comandos. Não há fork automático. O
 corpo da PR diz: origem e slug, os arquivos, os excluídos e os conflitos pulados, a transformação
 (`name:` prefixado, corpo intacto), e que a PR foi proposta pelo `flux:equip@{flux_version}`. Título e corpo
 sem travessão nem en-dash quando `NO_EMDASH` é `true`. Reportar o link da PR e a lista de paths.
