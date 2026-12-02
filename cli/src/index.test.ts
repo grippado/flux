@@ -252,6 +252,35 @@ describe("flux --dry: nunca aciona a previa do banner (reviewBanner), mesmo com 
   });
 });
 
+describe("flux equip --l3-pr: a flag opt-in chega à skill e não altera os demais caminhos", () => {
+  function equipDry(extra: string[]): string {
+    const dir = mkdtempSync(join(tmpdir(), "flux-equip-l3-pr-"));
+    const { FLUX_CLAUDE_CMD: _dropped, ...cleanEnv } = process.env;
+    return execFileSync(
+      "bun",
+      ["run", join(import.meta.dir, "index.ts"), "equip", "--repo", "flux", ...extra, "--dry", "--harness", "claude"],
+      { cwd: dir, encoding: "utf8", input: "", env: { ...cleanEnv } },
+    );
+  }
+
+  it("repassa --l3-pr ao prompt da skill equip", () => {
+    expect(equipDry(["--l3-pr"])).toContain("/flux:equip --repo flux --l3-pr");
+  });
+
+  it("sem --l3-pr o prompt não o contém", () => {
+    expect(equipDry([])).not.toContain("--l3-pr");
+  });
+
+  it("--expose-l3 e --agents-only seguem repassados sem --l3-pr", () => {
+    const exposed = equipDry(["--expose-l3"]);
+    expect(exposed).toContain("--expose-l3");
+    expect(exposed).not.toContain("--l3-pr");
+    const agents = equipDry(["--agents-only"]);
+    expect(agents).toContain("--agents-only");
+    expect(agents).not.toContain("--l3-pr");
+  });
+});
+
 describe("flux resume <uuid>", () => {
   const uuid = "0f8fad5b-d9cb-469f-a165-70867728950e";
   const tmpDirs: string[] = [];

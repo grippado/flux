@@ -66,6 +66,7 @@ Abortagem segue o gabarito do "Formato da mensagem de abortagem" do preflight, v
 
 ```
 /flux:equip <repo> [--engine-only] [--agents-only] [--expose-l3] [--from-kit <ref>] [--dry]
+/flux:equip <repo> --l3-pr [--dry]             # propõe uma PR draft com os agents L3 de review do repo
 /flux:equip --slack-directory [--dry]          # sem repo: cria o diretório de alias do Slack
 /flux:equip                                   # repo mode: infere o repo do cwd
 ```
@@ -79,6 +80,7 @@ Abortagem segue o gabarito do "Formato da mensagem de abortagem" do preflight, v
 | `--engine-only` | Equipa **só L0** (o motor). Não toca em specialists, não oferece o Bootstrap. |
 | `--agents-only` | Equipa **só L2** (a suite de specialists). Não toca em motor nem em `exec_fallback`. |
 | `--expose-l3` | Torna a **L3 do repo alcançável** de qualquer sessão, pelo degrau 1 da escada (`${FLUX_ROOT}/shared/review-agents.md`, 1b-bis): espelho namespaceado, `name:` prefixado com o slug do repo. Ver "Step 4b". |
+| `--l3-pr` | **Opt-in, modo próprio.** Prepara uma **PR draft** que leva os agents L3 de review de `<repo>` (a origem) para o `.claude/agents/` de **outro repo** (o destino, escolhido na hora). Nada é escrito antes da prévia e da autorização; escrita local e publicação são autorizações separadas. Roda no lugar dos Steps 2 a 7, ignora `--engine-only`, `--agents-only`, `--expose-l3` e `--from-kit` (dizer isso em uma linha) e não persiste nada no manifesto nem no índice. Ver "Step 4e". Recusado sob `--from-map`. |
 | `--from-kit <ref>` | Em vez de autorar do zero, instala a partir de um kit já pronto. Ver "Kits", abaixo. |
 | `--from-map` | **Uso interno: despachado pelo `${FLUX_CMD}map`**, sob as três garantias da Forma 2 do `${FLUX_ROOT}/shared/fanout-discipline.md`: escopo e destino já consentidos no gate da main dele (nenhum gate abre aqui, porque não sobrou gate); índice carimbado pelo chamador; e **arquivo existente e manifesto não são deste processo** — encontrados, o verbo para, não escreve, e devolve no retorno. Ver "Step 4c" e "Step 6". |
 | `--slack-directory` | **Modo próprio, sem `<repo>`:** cria o esqueleto do diretório de alias de pessoas e canais do Slack, ao lado do manifesto, e oferece registrá-lo em `slack_directory`. Ignora todas as outras flags de camada e não toca em motor nem em suite. Ver "Step 4d". Ignorado sob `--from-map`. |
@@ -100,6 +102,8 @@ diga isso ao usuário em uma linha, porque quem escreveu os dois provavelmente e
 /flux:equip web-monorepo --dry                # diagnóstico + plano, sem escrever
 /flux:equip notifications --from-kit ~/agents/acme/kits/node-service
 /flux:equip payments --expose-l3              # L3 do repo alcançável fora dele
+/flux:equip payments --l3-pr                  # PR draft com os agents L3 de review de payments
+/flux:equip payments --l3-pr --dry            # só a seleção e as exclusões, sem gate e sem escrita
 /flux:equip                                   # dentro de <WORKSPACE_ROOT>/api-gateway
 /flux:equip --slack-directory                 # diretório de alias do Slack, sem repo
 ```
@@ -108,7 +112,10 @@ diga isso ao usuário em uma linha, porque quem escreveu os dois provavelmente e
 
 - **Não escreva dentro do checkout do repo alvo.** Nem `.claude/agents/`, nem `.claude/commands/`, nem
   `AGENTS.md`: equipar a sua máquina não é mudar o ferramental do time, que é PR revisada no projeto
-  (`${FLUX_ROOT}/shared/bootstrap-specialists.md`, "cria L2, nunca L3").
+  (`${FLUX_ROOT}/shared/bootstrap-specialists.md`, "cria L2, nunca L3"). **Única exceção: `--l3-pr`
+  (Step 4e)**, que muda o ferramental de um repo **só** como PR, numa worktree dedicada
+  (`${FLUX_ROOT}/shared/worktree-discipline.md`) e depois de autorização explícita; nunca no checkout
+  que o usuário tem aberto.
 - **Não implemente task nenhuma.** Este verbo prepara o terreno; quem executa é o `flux:build`.
 - **Não revise nada.** Sem holístico, sem specialists rodando sobre diff. As lentes aparecem aqui
   como **inventário**, não como execução.
@@ -189,6 +196,8 @@ Três leituras do inventário mudam o que o verbo faz:
    GATE. O motor tem a linha equivalente (Step 3.2, ou `nao resolvido` quando nenhum diretório de
    comandos existe). A linha `destino:` do banner segue
    `nao resolvido`.
+
+5. Com `--l3-pr`, o inventário acima (a linha L3 em especial) segue direto para o **Step 4e**; os Steps 2 a 7 não rodam.
 
 ---
 
@@ -400,6 +409,119 @@ resolvido e o esqueleto, e **parar**; nenhum gate abre e nada é escrito.
 
 ---
 
+## Step 4e — PR de agents L3 (`--l3-pr`)
+
+Modo próprio, opt-in: roda **depois do Step 1** (o inventário e o banner valem) e **no lugar** dos Steps
+2 a 7. Sob `--from-map` não roda: abre gate, e filho de `map` não tem gate. `--engine-only`,
+`--agents-only`, `--expose-l3` e `--from-kit` junto com ele são ignorados, com uma linha dizendo isso.
+Esses caminhos seguem exatamente como estavam; esta flag não os altera.
+
+**O que é.** Uma proposta revisável: os agents L3 de review do repo de **origem** (`<repo>`) viram uma
+PR draft no `.claude/agents/` de um repo de **destino**, para uma pessoa avaliar antes de qualquer
+publicação. O verbo propõe; quem aprova é a pessoa, em dois gates separados.
+
+**Origem e transformação (fechadas, sem invenção de conteúdo):**
+
+- **Origem** é o resultado da descoberta L3 de **review** do Step 1 (`${FLUX_ROOT}/shared/review-agents.md`,
+  passo 1b), exatamente o mesmo filtro do Step 4b. Agent de execução (`implementation`, `test-runner`,
+  `backend-dev`, `db-migrations`) e agent sem `name:` ficam de fora e entram na lista de excluídos
+  com o motivo. Não reimplementar o filtro aqui.
+- **Só arquivo versionado e sem alteração local** entra: o conteúdo é o commitado no `HEAD` do checkout
+  de origem. Arquivo não rastreado ou modificado é excluído com esse motivo, para a PR nunca carregar
+  texto que o time de origem não tem.
+- **Transformação** é a do Step 4b e nenhuma outra: o `name:` do frontmatter vira `<slug-da-origem>-<name>`
+  e **todo o resto do arquivo é preservado byte a byte**. Corpo, `description`, `tools` e `model` não
+  são reescritos. Consequência dita na prévia: referências por nome a outros agents **dentro do corpo**
+  continuam com o nome original.
+- **Arquivos gerados:** apenas agents, em `.claude/agents/<slug-da-origem>-l3/<path relativo na origem>`.
+  **Sem README, sem landing, sem índice, sem qualquer outro arquivo.**
+- Origem sem L3 `disponivel`, ou nenhum elegível depois do filtro: dizer isso e **parar**. Não há o que
+  propor.
+
+**Gate A: destino explícito** (`${FLUX_ROOT}/shared/hitl.md`). Nada é inferido nem assumido em silêncio.
+O usuário confirma **os três**, e a confirmação nomeia cada um:
+
+1. **Repo de destino** (`owner/name`) e o checkout local dele. Candidatos: repos do workspace que não
+   sejam a origem, mais "informar outro". Destino igual à origem é recusado (nada a compartilhar). Sem
+   checkout local do destino, parar e dizer: a escrita acontece numa worktree dele, então este verbo
+   não clona por conta própria.
+2. **Base** (`<base>`): a branch default do destino aparece como recomendada, mas a escolha é
+   confirmada, nunca implícita.
+3. **Branch de trabalho** (`<branch>`): sugestão `feat/l3-agents-<slug-da-origem>`, confirmada. Branch
+   que já existe no destino, local ou remota, é conflito: parar e pedir outro nome.
+
+Opção `Cancelar` sempre presente; cancelar aqui encerra sem ter lido nada além do inventário.
+
+**Prévia (somente leitura; é o que o Gate B autoriza).** Montada **antes de qualquer escrita, de qualquer
+`git worktree add` e de qualquer ação remota**, com leituras que não alteram nada (conteúdo da origem,
+árvore da `<base>` do destino, `git ls-tree`/`git show` ou o equivalente de leitura do `gh`). Imprimir,
+nesta ordem:
+
+1. **Alvo**: `owner/name`, checkout local, `<base>` e `<branch>` (a branch sairá de `<base>`).
+2. **Paths**: tabela `origem -> destino` dos arquivos propostos, e a lista de **excluídos** com motivo
+   (execução, sem `name:`, não versionado ou alterado).
+3. **Conflitos**: path que já existe na `<base>` do destino e `name:` (já prefixado) que já existe entre os agents do
+   destino. **Conflito nunca sobrescreve**: o arquivo é marcado `conflito` e **fica fora da proposta**. Se
+   sobrar zero arquivo, parar. Substituir arquivo existente não é decisão deste fluxo.
+4. **Diff completo**, unificado, de **todos** os arquivos propostos (arquivo novo contra vazio), sem
+   resumir nem truncar. Marcar a linha de `name:` como a única mudança em relação à origem.
+5. **Efeitos de cada autorização**: o Gate B escreve e commita localmente; o Gate C publica.
+
+Com `--dry`: imprimir banner, inventário, seleção e excluídos e a lista de paths propostos, e **parar**.
+Sem gate, sem destino, portanto sem conflitos nem diff contra o destino (dizer isso). `destino:` do banner
+fica `nao resolvido`.
+
+**Gate B: escrever e commitar localmente.** Depois da prévia, single-select:
+
+- **Header:** `Escrever e commitar?`
+- **Question:** `Criar a branch \`<branch>\` de \`<base>\` em \`<owner/name>\`, escrever os {N} arquivos da prévia e commitar localmente? Nada vai para o remoto.`
+- **Options:** `Escrever e commitar (Recomendado)` / `Cancelar`.
+
+`Cancelar`, ou qualquer resposta que não seja a primeira, **não modifica o repo de destino, não cria
+worktree, branch nem PR**: registrar que cancelou e encerrar. Só a primeira opção continua.
+
+**Escrita (só depois do Gate B).** Em worktree dedicada do destino, branch nova a partir da `<base>`
+(`${FLUX_ROOT}/shared/worktree-discipline.md`, "Branch nova"), **nunca** no checkout que o usuário tem
+aberto:
+
+1. Atualizar a `<base>` do destino e **recalcular conflitos e diff**. Se divergirem da prévia que o usuário
+   viu (a base andou, um path surgiu), **parar sem escrever** e voltar à prévia: autorização vale para o
+   que foi mostrado.
+2. Escrever só os arquivos da prévia. `git add` desses paths e conferir que o que está staged é
+   exatamente essa lista.
+3. Commitar (Conventional Commits do repo de destino, ou `feat(agents): add <slug-da-origem> L3 review agents` na
+   falta de convenção) com o trailer de coautoria do harness da sessão.
+
+Registrar paths escritos, caminho da worktree, branch e SHA do commit, conforme
+`${FLUX_ROOT}/shared/write-destination.md` (item "O que foi criado fica registrado").
+
+**Gate C: publicar (autorização separada da escrita).** Mostrar `owner/name`, `<branch> -> <base>`, o
+título e o corpo da PR, e que será **draft**. Single-select:
+
+- **Header:** `Publicar a PR draft?`
+- **Question:** `Fazer push de \`<branch>\` e abrir PR draft em \`<owner/name>\` contra \`<base>\`?`
+- **Options:** `Publicar (Recomendado)` / `Parar aqui`.
+
+`Parar aqui` deixa o commit local e imprime como publicar ou descartar à mão. Só `Publicar` roda:
+
+```bash
+git push -u origin <branch>
+gh pr create --draft --repo <owner/name> --base <base> --head <branch> \
+  --title "<titulo>" --body-file <arquivo-de-corpo>
+```
+
+O repo, a base e a branch são **os da prévia**, sem recalcular nada a essa altura. Sem `gh` ou sem
+permissão de push: dizer, parar com o commit local e imprimir os comandos. Não há fork automático. O
+corpo da PR diz: origem e slug, os arquivos, os excluídos e os conflitos pulados, a transformação
+(`name:` prefixado, corpo intacto), e que a PR foi proposta pelo `flux:equip@{flux_version}`. Título e corpo
+sem travessão nem en-dash quando `NO_EMDASH` é `true`. Reportar o link da PR e a lista de paths.
+
+**O que este modo não faz:** não grava `exec_fallback`, `write_destinations` nem o índice; não gera
+README, landing nem outro artefato além dos agents; não sobrescreve arquivo existente; não tira a PR
+do draft; não roda o próximo elo.
+
+---
+
 ## Step 5 — Equipar L0 (o motor de execução)
 
 Roda quando o escopo aprovado inclui motor e o inventário disse `motor ausente`.
@@ -559,6 +681,8 @@ existe, N kits não é um estado que este verbo alcança: quem passou um caminho
 - **Manifesto tem gate próprio.** Escrever no `flux-context.json` é ação, não consequência.
 - **Só o que falta.** Camada existente é reportada e preservada; substituir é decisão do usuário, no
   gate de arquivo existente.
+- **`--l3-pr` propõe, não publica sozinho.** Prévia somente leitura, depois uma autorização para escrever e
+  commitar e outra, separada, para push e PR draft. Cancelar antes da primeira não deixa rastro.
 - **Diagnóstico primeiro.** Nenhuma escrita antes do inventário, e o inventário sai no banner mesmo
   quando o verbo não escreve nada.
 - Quando `NO_EMDASH` é `true`, nada que possa ir para o GitHub (título/corpo do PR draft de suite,
