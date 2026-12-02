@@ -255,6 +255,10 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
+function isSlackSlug(value: string): boolean {
+  return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
+}
+
 export function resolveSlackPreflight(opts: {
   manifest: FluxManifest | null;
   manifestPath: string | null;
@@ -282,8 +286,14 @@ export function resolveSlackPreflight(opts: {
     const entries = parsed[section];
     if (!isPlainObject(entries)) continue;
     for (const [channel, entry] of Object.entries(entries)) {
+      if (!isSlackSlug(channel)) {
+        return { directory_status: "invalid", channels_with_intent: [] };
+      }
       if (!isPlainObject(entry) || !isPlainObject(entry["intents"])) continue;
       const intents = Object.keys(entry["intents"]);
+      if (intents.some((intent) => !isSlackSlug(intent))) {
+        return { directory_status: "invalid", channels_with_intent: [] };
+      }
       if (intents.length > 0) channels_with_intent.push({ channel, intents });
     }
   }

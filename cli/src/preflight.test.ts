@@ -351,6 +351,29 @@ describe("slack no preflight", () => {
       expect(result.slack).toEqual({ directory_status: "invalid", channels_with_intent: [] });
     }));
 
+  test("invalid com chave de canal que nao e slug", () =>
+    withRoot(async () => {
+      const repo = makeRepo({ name: "perfil-teste", slack_directory: "dir.json" });
+      const fixture = JSON.parse(readFileSync(examplePath, "utf-8"));
+      fixture.channels["C0DDDDDDD"] = fixture.channels["pull-requests"];
+      delete fixture.channels["pull-requests"];
+      writeFileSync(join(repo, ".claude", "dir.json"), JSON.stringify(fixture));
+      const result = await runPreflight({ verb: "peek", cwd: repo });
+      expect(result.slack).toEqual({ directory_status: "invalid", channels_with_intent: [] });
+    }));
+
+  test("invalid com chave de intent que nao e slug", () =>
+    withRoot(async () => {
+      const repo = makeRepo({ name: "perfil-teste", slack_directory: "dir.json" });
+      const fixture = JSON.parse(readFileSync(examplePath, "utf-8"));
+      fixture.channels["pull-requests"].intents["I0ABCDEF"] =
+        fixture.channels["pull-requests"].intents["pedir-review"];
+      delete fixture.channels["pull-requests"].intents["pedir-review"];
+      writeFileSync(join(repo, ".claude", "dir.json"), JSON.stringify(fixture));
+      const result = await runPreflight({ verb: "peek", cwd: repo });
+      expect(result.slack).toEqual({ directory_status: "invalid", channels_with_intent: [] });
+    }));
+
   test("ok lista so slugs de canais com intents", () =>
     withRoot(async () => {
       const repo = makeRepo({ name: "perfil-teste", slack_directory: "dir.json" });
@@ -375,13 +398,20 @@ describe("slack no preflight", () => {
       const out = JSON.stringify(result.slack);
       const dir = JSON.parse(raw);
       const leaks: string[] = [];
+      const allowedSlugs = new Set(
+        result.slack.channels_with_intent.flatMap(({ channel, intents }) => [channel, ...intents]),
+      );
       for (const section of ["people", "usergroups", "channels", "groups"]) {
         for (const entry of Object.values(dir[section]) as Record<string, unknown>[]) {
           for (const key of ["channel_id", "user_id", "usergroup_id", "name", "github", "purpose"]) {
             if (typeof entry[key] === "string") leaks.push(entry[key] as string);
           }
           if (Array.isArray(entry["aliases"])) {
-            leaks.push(...(entry["aliases"] as string[]).filter((a) => !out.includes(`"${a}"`)));
+            leaks.push(
+              ...(entry["aliases"] as string[]).filter(
+                (alias) => !allowedSlugs.has(alias) && out.includes(JSON.stringify(alias)),
+              ),
+            );
           }
         }
       }
