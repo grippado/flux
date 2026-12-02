@@ -159,16 +159,15 @@ nunca pelos filhos.
 Os três pontos abaixo existem porque shared citado como protocolo e nunca aberto foi a causa de gate
 pulado e de afirmação sem leitura:
 
-- **O shared é aberto no passo que o cita, quando o passo roda.** Não de memória, não de outra
-  sessão, e não todos na abertura (o custo de ler tudo antes está em `context-budget.md`).
+- **O shared é aberto no passo que o cita, quando o passo roda.** Não de memória, nem de outra sessão.
+  A disciplina de leitura sob demanda está em `context-budget.md`.
 - **Obrigação que um shared impõe à resposta** (linha de declaração, token de banner, gate) é copiada
   para o modelo de resposta do passo que a cumpre. O modelo copia o que está no template e esquece o
   que ficou só no shared, e um modelo de resposta que manda terminar "só com" o resultado cancela a
   obrigação em silêncio.
 - **Estado de arquivo, manifesto ou serviço só é afirmado depois da leitura.** "O campo X não existe" e
   "o serviço Y não está acessível" citam a leitura ou a consulta que os sustenta. Para serviço com dois
-  caminhos (API e MCP), a leitura inclui `${FLUX_ROOT}/shared/api-first.md`: a API é o default, e o MCP
-  de uma conta não prova que o workspace de outra é inacessível.
+  caminhos (API e MCP), consultar `${FLUX_ROOT}/shared/api-first.md` antes de afirmar estado de acesso.
 
 ### Auto-verificação (todo elo, antes de responder)
 
