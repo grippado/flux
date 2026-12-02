@@ -10,6 +10,9 @@ requires:
     - file: shared/flux-context.md
     - file: shared/kit-format.md
     - file: shared/slack-directory.md
+    - file: shared/review-agents.md
+    - file: shared/hitl.md
+    - file: shared/worktree-discipline.md
     - file: scripts/l3-pr.sh
     - bin: git
   soft:
@@ -425,23 +428,44 @@ publicação. O verbo propõe; quem aprova é a pessoa, em dois gates separados.
 
 **Origem e transformação (fechadas, sem invenção de conteúdo):**
 
-- **Origem** é a descoberta L3 de **review** (`${FLUX_ROOT}/shared/review-agents.md`, passo 1b), com
-  os mesmos critérios do Step 4b executados pelo helper. Agent de execução (`implementation`,
-  `test-runner`, `backend-dev`, `db-migrations`) e agent com tools de escrita ficam de fora e entram na
-  lista de excluídos com o motivo. Arquivos sem `name:` não são agents e não entram na lista.
+- **Origem** é a descoberta L3 de **review** (`${FLUX_ROOT}/shared/review-agents.md`, passo 1b),
+  classificada aqui no passo agentic com o contrato canônico de intenção. Não inferir elegibilidade
+  por grep, regex ou por uma cópia do filtro em shell: caminho/nome de review não torna elegível um
+  agent de intenção mista. Agent de execução (`implementation`, `test-runner`, `backend-dev`,
+  `db-migrations`) e agent com tools de escrita ficam de fora e entram na lista de excluídos com o
+  motivo. Arquivos sem `name:` não são agents e não entram na lista.
 - **Só arquivo versionado e sem alteração local** entra: o conteúdo é o commitado no `HEAD` do checkout
   de origem. Arquivo não rastreado ou modificado é excluído com esse motivo, para a PR nunca carregar
   texto que o time de origem não tem.
 - **Transformação** é a do Step 4b e nenhuma outra: o `name:` do frontmatter vira `<slug-da-origem>-<name>`
   se ainda não tiver esse prefixo, e **todo o resto do arquivo é preservado byte a byte**. Corpo,
-  `description`, `tools` e `model` não são reescritos. A seleção e a transformação determinísticas são
-  executadas por `bash "${FLUX_ROOT}/scripts/l3-pr.sh"`; o helper aplica os critérios de review do 1b,
-  exclui agents com tools de escrita e não gera conteúdo novo. Consequência dita na prévia: referências
+  `description`, `tools` e `model` não são reescritos. O passo agentic passa ao helper somente os paths
+  aprovados pelo filtro canônico; o helper valida que cada path existe, é versionado e está limpo, e
+  só transforma essa lista explícita. Não há um segundo filtro heurístico no helper. Consequência dita na prévia: referências
   por nome a outros agents **dentro do corpo** continuam com o nome original.
 - **Arquivos gerados:** apenas agents, em `.claude/agents/<slug-da-origem>-l3/<path relativo na origem>`.
   **Sem README, sem landing, sem índice, sem qualquer outro arquivo.**
 - Origem sem L3 `disponivel`, ou nenhum elegível depois do filtro: dizer isso e **parar**. Não há o que
   propor.
+
+**Seleção antes do Gate A.** Percorrer a origem com o comando canônico de descoberta de
+`${FLUX_ROOT}/shared/review-agents.md`, passo 1b (`find -L ... -maxdepth 4 -type f -name '*.md'`),
+e classificar a intenção lendo cada agent candidato. Registrar os paths elegíveis em
+`APPROVED_L3_PATHS` e cada agent excluído com o motivo. Estrutura e nome são sinais do contrato
+canônico, mas não prevalecem sobre uma intenção mista: agent que mistura review com implementação é
+excluído, mesmo sob `review/`. Não reaplicar a decisão por grep ou regex. Normalizar cada path aprovado
+como `.claude/agents/<path relativo à raiz de agents>` e serializá-los numa lista temporária
+NUL-delimited que só contém essas aprovações. O helper nunca descobre ou reclassifica agents.
+
+```bash
+APPROVED_AGENT_LIST="$(mktemp "${TMPDIR:-/tmp}/flux-l3-agents.XXXXXX")"
+: > "$APPROVED_AGENT_LIST"
+for approved_path in "${APPROVED_L3_PATHS[@]}"; do
+  printf '%s\0' "$approved_path" >> "$APPROVED_AGENT_LIST"
+done
+```
+
+Apagar a lista temporária ao encerrar. Ela não contém conteúdo dos agents nem altera qualquer checkout.
 
 **Gate A: destino explícito** (`${FLUX_ROOT}/shared/hitl.md`). Nada é inferido nem assumido em silêncio.
 O usuário confirma **os três**, e a confirmação nomeia cada um:
@@ -455,9 +479,9 @@ O usuário confirma **os três**, e a confirmação nomeia cada um:
    pessoa quer propor; o preview não faz fetch.
 3. **Branch de trabalho** (`<branch>`): sugestão `feat/l3-agents-<slug-da-origem>`, confirmada. Branch
    que já existe nas refs locais ou nas refs remotas em cache do destino é conflito: parar e pedir outro
-   nome. O helper não consulta o remoto antes da autorização; se existir uma branch remota ainda não
-   buscada, o push sem force falha sem sobrescrevê-la, e o commit local fica disponível para continuar
-   com outro nome de branch.
+   nome. Depois do Gate C, antes do push, o helper consulta a ref remota sem fazer fetch. Mesmo se a
+   branch surgir entre a consulta e o push, a criação usa `--atomic` e uma lease que exige ref ausente;
+   uma branch existente nunca é substituída, e o commit local permanece disponível.
 
 Opção `Cancelar` sempre presente; cancelar aqui encerra sem ter lido nada além do inventário.
 
@@ -467,14 +491,15 @@ ou push/PR**:
 
 ```bash
 bash "${FLUX_ROOT}/scripts/l3-pr.sh" preview \
-  --source-repo "$SOURCE_CHECKOUT" --source-slug "$SOURCE_SLUG" \
+  --source-repo "$SOURCE_CHECKOUT" --source-slug "$SOURCE_SLUG" --agent-list "$APPROVED_AGENT_LIST" \
   --target-checkout "$TARGET_CHECKOUT" --target-repo "$OWNER/$REPO" \
   --base "$BASE" --branch "$BRANCH"
 ```
 
-O script só lê o `HEAD` limpo e versionado da origem, a árvore local da base escolhida, agents que já
-existem na working tree do destino e refs locais; não faz fetch nem chama serviços remotos. Ele imprime
-o hash do plano: guarde o valor de `Plan hash:` e passe exatamente esse valor no Gate B. A base local
+O helper não escolhe agents: só lê o `HEAD` limpo e versionado dos paths aprovados, a árvore local da
+base escolhida, agents que já existem na working tree do destino e refs locais; não faz fetch nem chama
+serviços remotos. A lista de excluídos com cada motivo é apresentada pela skill antes do resultado do
+helper. Ele imprime o hash do plano: guarde o valor de `Plan hash:` e passe exatamente esse valor no Gate B. A base local
 precisa existir e estar no estado confirmado pela pessoa. Imprimir, nesta ordem:
 
 1. **Alvo**: `owner/name`, checkout local, `<base>` e `<branch>` (a branch sairá de `<base>`).
@@ -487,9 +512,18 @@ precisa existir e estar no estado confirmado pela pessoa. Imprimir, nesta ordem:
    resumir nem truncar. Marcar a linha de `name:` como a única mudança em relação à origem.
 5. **Efeitos de cada autorização**: o Gate B escreve e commita localmente; o Gate C publica.
 
-Com `--dry`: imprimir banner, inventário, seleção e excluídos e a lista de paths propostos, e **parar**.
-Sem gate, sem destino, portanto sem conflitos nem diff contra o destino (dizer isso). `destino:` do banner
-fica `nao resolvido`.
+Com `--dry`, não abrir Gate A nem resolver ou ler o destino. Imprimir banner e inventário, classificar
+seleção/excluídos pelo contrato canônico de `review-agents.md`, montar a lista temporária NUL-delimited
+dos aprovados e chamar o modo de descoberta sem destino:
+
+```bash
+bash "${FLUX_ROOT}/scripts/l3-pr.sh" discover \
+  --source-repo "$SOURCE_CHECKOUT" --source-slug "$SOURCE_SLUG" \
+  --agent-list "$APPROVED_AGENT_LIST"
+```
+
+Esse modo imprime apenas os paths de origem → path proposto e encerra. A skill apresenta a lista de
+excluídos com motivos. Não há destino, base, conflitos nem diff; `destino:` do banner fica `nao resolvido`.
 
 **Gate B: escrever e commitar localmente.** Depois da prévia, single-select:
 
@@ -508,12 +542,14 @@ usuário tem aberto:
 
 ```bash
 bash "${FLUX_ROOT}/scripts/l3-pr.sh" apply \
-  --source-repo "$SOURCE_CHECKOUT" --source-slug "$SOURCE_SLUG" \
+  --source-repo "$SOURCE_CHECKOUT" --source-slug "$SOURCE_SLUG" --agent-list "$APPROVED_AGENT_LIST" \
   --target-checkout "$TARGET_CHECKOUT" --target-repo "$OWNER/$REPO" \
   --base "$BASE" --branch "$BRANCH" --plan-hash "$PLAN_HASH" --authorized yes
 ```
 
-O helper cria a branch e worktree e escreve só os arquivos sem conflito. Em seguida:
+O helper relê exatamente os paths aprovados da lista, confere que continuam versionados e sem alteração
+local, recalcula conflitos e diff, e para se o hash mudou. Então cria a branch e worktree e escreve só
+os arquivos sem conflito. Em seguida:
 
 1. `git add` apenas os paths propostos e confira que o que está staged é exatamente essa lista.
 2. Commitar (Conventional Commits do repo de destino, ou `feat(agents): add <slug-da-origem> L3 review agents` na
@@ -538,10 +574,15 @@ bash "${FLUX_ROOT}/scripts/l3-pr.sh" publish --authorized yes --execute \
   --branch "$BRANCH" --title "$TITLE" --body-file "$BODY_FILE"
 ```
 
-O script chama `git push -u origin <branch>` e `gh pr create --draft --repo <owner/name> --base <base>
---head <branch>`, usando os valores explícitos da prévia. O repo, a base e a branch são **os da prévia**,
-sem recalcular nada a essa altura. Sem `gh` ou sem permissão de push: dizer, parar com o commit local e
-imprimir os comandos. Não há fork automático. O
+Antes de qualquer push, o helper valida que as URLs de fetch e push do `origin` apontam para o mesmo
+`owner/name` aprovado, confirma que a branch ainda não existe no remoto, confere `gh auth status` e
+consulta o destino com `gh repo view`, exigindo permissão de escrita. O push cria a ref de forma
+atômica com lease de ref ausente; se outra pessoa publicar a branch durante o preflight, o push falha
+sem substituir a ref e sem tentar abrir PR. Depois, o script chama `gh pr create --draft --repo
+<owner/name> --base <base> --head <branch>`, usando os valores explícitos da prévia. O repo, a base e a
+branch são **os da prévia**, sem recalcular nada a essa altura. Se faltar `gh`, autenticação, acesso ou
+permissão de escrita, parar antes do push, deixar o commit local disponível e imprimir os comandos.
+Não há fork automático. O
 corpo da PR diz: origem e slug, os arquivos, os excluídos e os conflitos pulados, a transformação
 (`name:` prefixado, corpo intacto), e que a PR foi proposta pelo `flux:equip@{flux_version}`. Título e corpo
 sem travessão nem en-dash quando `NO_EMDASH` é `true`. Reportar o link da PR e a lista de paths.

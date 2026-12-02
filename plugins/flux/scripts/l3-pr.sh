@@ -15,6 +15,7 @@ AUTHORIZED=
 WORKTREE=
 TITLE=
 BODY_FILE=
+AGENT_LIST=
 EXECUTE=false
 
 fail() {
@@ -35,15 +36,22 @@ while [ "$#" -gt 0 ]; do
         --worktree) WORKTREE="${2:-}"; shift 2 ;;
         --title) TITLE="${2:-}"; shift 2 ;;
         --body-file) BODY_FILE="${2:-}"; shift 2 ;;
+        --agent-list) AGENT_LIST="${2:-}"; shift 2 ;;
         --execute) EXECUTE=true; shift ;;
         *) fail "argumento desconhecido: $1" ;;
     esac
 done
 
 case "$COMMAND" in
+    discover)
+        [ -n "$SOURCE_REPO" ] || fail "--source-repo é obrigatório"
+        [ -n "$SOURCE_SLUG" ] || fail "--source-slug é obrigatório"
+        [ -n "$AGENT_LIST" ] || fail "--agent-list é obrigatório"
+        ;;
     preview|apply)
         [ -n "$SOURCE_REPO" ] || fail "--source-repo é obrigatório"
         [ -n "$SOURCE_SLUG" ] || fail "--source-slug é obrigatório"
+        [ -n "$AGENT_LIST" ] || fail "--agent-list é obrigatório"
         [ -n "$TARGET_CHECKOUT" ] || fail "--target-checkout é obrigatório"
         [ -n "$TARGET_REPO" ] || fail "--target-repo owner/name é obrigatório"
         [ -n "$BASE" ] || fail "--base é obrigatório"
@@ -69,13 +77,11 @@ trap cleanup EXIT
 declare -a FILE_SOURCE FILE_DEST FILE_NAME
 declare -a PROPOSED_SOURCE PROPOSED_DEST PROPOSED_NAME PROPOSED_CONTENT
 declare -a CONFLICT_SOURCE CONFLICT_DEST CONFLICT_NAME CONFLICT_REASON
-declare -a EXCLUDED_PATH EXCLUDED_REASON
 declare -a TARGET_AGENT_NAMES
 declare -a CHECKOUT_AGENT_NAMES
 FILE_COUNT=0
 PROPOSED_COUNT=0
 CONFLICT_COUNT=0
-EXCLUDED_COUNT=0
 TARGET_AGENT_COUNT=0
 CHECKOUT_AGENT_COUNT=0
 
@@ -87,13 +93,6 @@ git_at() {
 
 resolve_repo() {
     git_at "$1" rev-parse --show-toplevel 2>/dev/null
-}
-
-frontmatter() {
-    awk '{ sub(/\r$/, "") }
-         NR == 1 && $0 == "---" { in_front = 1; print; next }
-         in_front && NR > 1 && $0 == "---" { print; exit }
-         in_front { print }' "$1"
 }
 
 agent_name() {
@@ -139,58 +138,24 @@ rewrite_name() {
     [ "$found" = true ] || fail "agent sem name: no frontmatter"
 }
 
-is_execution_agent() {
-    case "$1 $2" in
-        *implementation*|*test-runner*|*db-migrations*|*executor*|*backend-dev*) return 0 ;;
-    esac
-    return 1
-}
-
-is_review_agent() {
-    local relative="$1" file="$2" contents="$3" stem description has_action has_context
-    stem="$(basename "$file" .md)"
-    if is_execution_agent "$stem" "$(agent_name "$contents")"; then
-        printf '%s' 'agent de execução pelo nome'
-        return 1
-    fi
-    if frontmatter "$contents" | grep -Eiq '(^|[^[:alnum:]_])(Edit|Write|NotebookEdit)([^[:alnum:]_]|$)'; then
-        printf '%s' 'tools incluem capacidade de escrita'
-        return 1
-    fi
-    case "/$relative/" in
-        */review/*) return 0 ;;
-    esac
-    case "$stem" in
-        *review*|*audit*|*scout*|*critic*|*repo-owner*) return 0 ;;
-    esac
-    description="$(awk '{ sub(/\r$/, "") }
-        NR == 1 && $0 == "---" { in_front = 1; next }
-        in_front && $0 == "---" { exit }
-        in_front && /^description:/ { sub(/^description:[[:space:]]*/, ""); print; next }
-        in_front && /^[[:space:]]+/ { print }' "$contents")"
-    has_action=false
-    has_context=false
-    printf '%s\n' "$description" | grep -Eiq 'review|revis|audit|audita|inspect|inspec|diagnos|analys|analyz|critic|scout' && has_action=true || true
-    printf '%s\n' "$description" | grep -Eiq 'code|diff|repo|codebase|código|codigo|pull request' && has_context=true || true
-    if [ "$has_action" = true ] && [ "$has_context" = true ]; then
-        return 0
-    fi
-    printf '%s' 'não corresponde ao filtro de review'
-    return 1
-}
-
-add_excluded() {
-    EXCLUDED_PATH[EXCLUDED_COUNT]="$1"
-    EXCLUDED_REASON[EXCLUDED_COUNT]="$2"
-    EXCLUDED_COUNT=$((EXCLUDED_COUNT + 1))
-}
-
-discover_files() {
-    local agents_dir="$SOURCE_ROOT/.claude/agents" file relative source_entry resolved resolved_rel status name generated contents eligible reason output
-    [ -d "$agents_dir" ] || { add_excluded '.claude/agents' 'diretório ausente'; return; }
-    while IFS= read -r -d '' file; do
-        relative="${file#"$agents_dir"/}"
-        source_entry=".claude/agents/$relative"
+load_selected_agents() {
+    local relative file source_entry resolved resolved_rel status name generated output
+    [ -f "$AGENT_LIST" ] || fail "lista de agents aprovados ausente"
+    while IFS= read -r -d '' relative; do
+        case "$relative" in
+            .claude/agents/*) ;;
+            *) fail "path fora de .claude/agents na lista aprovada: $relative" ;;
+        esac
+        case "/$relative/" in
+            */../*) fail "path inválido na lista aprovada: $relative" ;;
+        esac
+        source_entry="$relative"
+        local selected_index
+        for ((selected_index = 0; selected_index < FILE_COUNT; selected_index++)); do
+            [ "${FILE_SOURCE[$selected_index]}" != "$source_entry" ] || fail "path duplicado na lista aprovada: $source_entry"
+        done
+        file="$SOURCE_ROOT/$relative"
+        [ -f "$file" ] || fail "agent aprovado não existe: $source_entry"
         resolved="$(cd -P "$(dirname "$file")" && pwd)/$(basename "$file")"
         while [ -L "$resolved" ]; do
             local link_dir link_target
@@ -204,55 +169,37 @@ discover_files() {
         resolved="$(cd -P "$(dirname "$resolved")" && pwd)/$(basename "$resolved")"
         case "$resolved" in
             "$SOURCE_ROOT"/*) resolved_rel="${resolved#"$SOURCE_ROOT"/}" ;;
-            *) add_excluded "$source_entry" 'arquivo fora do checkout'; continue ;;
+            *) fail "agent aprovado aponta para fora do checkout: $source_entry" ;;
         esac
         if ! git_at "$SOURCE_ROOT" ls-files --error-unmatch -- "$source_entry" >/dev/null 2>&1 || ! git_at "$SOURCE_ROOT" ls-files --error-unmatch -- "$resolved_rel" >/dev/null 2>&1; then
-            add_excluded "$source_entry" 'arquivo não versionado'
-            continue
+            fail "agent aprovado não é versionado: $source_entry"
         fi
         status="$(git_at "$SOURCE_ROOT" status --porcelain=v1 -- "$source_entry" "$resolved_rel")"
         if [ -n "$status" ]; then
-            add_excluded "$source_entry" 'arquivo com alteração local'
-            continue
+            fail "agent aprovado tem alteração local: $source_entry"
         fi
         output="$TEMP_ROOT/source-$FILE_COUNT.md"
         git_at "$SOURCE_ROOT" show "HEAD:$resolved_rel" > "$output"
         name="$(agent_name "$output")"
         if [ -z "$name" ]; then
-            continue
-        fi
-        reason=
-        if is_review_agent_wrapped "$relative" "$file" "$output"; then
-            eligible=yes
-        else
-            eligible=no
-            reason="$REPLY"
-        fi
-        if [ "$eligible" != yes ]; then
-            [ -n "$reason" ] && add_excluded "$source_entry" "$reason"
-            continue
+            fail "agent aprovado sem name: $source_entry"
         fi
         case "$name" in
             "$SOURCE_SLUG"-*) generated="$name" ;;
             *) generated="$SOURCE_SLUG-$name" ;;
         esac
         FILE_SOURCE[FILE_COUNT]="$source_entry"
-        FILE_DEST[FILE_COUNT]=".claude/agents/$SOURCE_SLUG-l3/$relative"
+        FILE_DEST[FILE_COUNT]=".claude/agents/$SOURCE_SLUG-l3/${relative#.claude/agents/}"
         FILE_NAME[FILE_COUNT]="$generated"
         rewrite_name "$output" "$TEMP_ROOT/generated-$FILE_COUNT.md" "$generated"
         FILE_COUNT=$((FILE_COUNT + 1))
-    done < <(find -L "$agents_dir" -maxdepth 4 -type f -name '*.md' -print0 2>/dev/null)
+    done < "$AGENT_LIST"
 }
 
-REPLY=
-is_review_agent_wrapped() {
-    REPLY=
-    if reason="$(is_review_agent "$1" "$2" "$3")"; then
-        REPLY=
-        return 0
-    fi
-    REPLY="$reason"
-    return 1
+load_source() {
+    SOURCE_ROOT="$(resolve_repo "$SOURCE_REPO")" || fail "checkout da origem inválido"
+    [[ "$SOURCE_SLUG" =~ ^[a-z0-9][a-z0-9._-]*$ ]] || fail "slug da origem inválido"
+    load_selected_agents
 }
 
 load_target_agents() {
@@ -364,23 +311,29 @@ make_plan_hash() {
         for ((index = 0; index < CONFLICT_COUNT; index++)); do
             printf '%s\0%s\0%s\0' "${CONFLICT_SOURCE[$index]}" "${CONFLICT_DEST[$index]}" "${CONFLICT_REASON[$index]}"
         done
-        for ((index = 0; index < EXCLUDED_COUNT; index++)); do
-            printf '%s\0%s\0' "${EXCLUDED_PATH[$index]}" "${EXCLUDED_REASON[$index]}"
-        done
     } | git_at "$TARGET_ROOT" hash-object --stdin
 }
 
 load_plan() {
-    SOURCE_ROOT="$(resolve_repo "$SOURCE_REPO")" || fail "checkout da origem inválido"
+    load_source
     TARGET_ROOT="$(resolve_repo "$TARGET_CHECKOUT")" || fail "checkout do destino inválido"
     [ "$SOURCE_ROOT" != "$TARGET_ROOT" ] || fail "origem e destino devem ser repos diferentes"
-    [[ "$SOURCE_SLUG" =~ ^[a-z0-9][a-z0-9._-]*$ ]] || fail "slug da origem inválido"
     [[ "$TARGET_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || fail "repo de destino deve ser owner/name"
     git_at "$TARGET_ROOT" check-ref-format --branch "$BRANCH" >/dev/null || fail "branch de trabalho inválida"
     BASE_COMMIT="$(git_at "$TARGET_ROOT" rev-parse --verify "$BASE^{commit}")" || fail "base local não existe"
-    discover_files
     build_conflicts
     PLAN_HASH="$(make_plan_hash)"
+}
+
+print_discovery() {
+    local index
+    printf 'Source: %s (%s)\n' "$SOURCE_SLUG" "$SOURCE_ROOT"
+    echo 'Paths:'
+    for ((index = 0; index < FILE_COUNT; index++)); do
+        printf '  %s -> %s\n' "${FILE_SOURCE[$index]}" "${FILE_DEST[$index]}"
+    done
+    echo 'Selection and exclusions come from the canonical review-agents discovery in flux:equip.'
+    echo 'No target, base, conflicts or diff were checked in discovery mode.'
 }
 
 print_preview() {
@@ -393,14 +346,11 @@ print_preview() {
     for ((index = 0; index < PROPOSED_COUNT; index++)); do
         printf '  %s -> %s\n' "${PROPOSED_SOURCE[$index]}" "${PROPOSED_DEST[$index]}"
     done
-    echo 'Excluded:'
-    for ((index = 0; index < EXCLUDED_COUNT; index++)); do
-        printf '  %s: %s\n' "${EXCLUDED_PATH[$index]}" "${EXCLUDED_REASON[$index]}"
-    done
     echo 'Conflicts:'
     for ((index = 0; index < CONFLICT_COUNT; index++)); do
         printf '  %s -> %s (%s): %s\n' "${CONFLICT_SOURCE[$index]}" "${CONFLICT_DEST[$index]}" "${CONFLICT_NAME[$index]}" "${CONFLICT_REASON[$index]}"
     done
+    echo 'Selection and exclusions were classified by flux:equip using the canonical review-agents contract.'
     while IFS= read -r conflict; do printf '  branch: %s\n' "$conflict"; done < <(branch_conflicts)
     echo 'Full diff:'
     empty="$TEMP_ROOT/empty"
@@ -450,20 +400,116 @@ apply_files() {
     printf 'branch: %s\n' "$BRANCH"
 }
 
+remote_identity() {
+    local url="$1" authority path host
+    case "$url" in
+        git@*:* )
+            authority="${url%%:*}"
+            host="${authority#*@}"
+            path="${url#*:}"
+            ;;
+        ssh://*|https://*|http://*|git://*)
+            url="${url#*://}"
+            authority="${url%%/*}"
+            path="${url#*/}"
+            host="${authority##*@}"
+            host="${host%%:*}"
+            ;;
+        *) return 1 ;;
+    esac
+    path="${path#/}"
+    path="${path%/}"
+    path="${path%.git}"
+    case "$path" in
+        */* ) ;;
+        *) return 1 ;;
+    esac
+    case "$path" in
+        */*/* ) return 1 ;;
+    esac
+    host="$(printf '%s' "$host" | tr '[:upper:]' '[:lower:]')"
+    [ "$host" != ssh.github.com ] || host=github.com
+    path="$(printf '%s' "$path" | tr '[:upper:]' '[:lower:]')"
+    printf '%s|%s\n' "$host" "$path"
+}
+
+validate_origin() {
+    local fetch_urls push_urls url identity repo host fetch_count=0 push_count=0 expected_repo
+    local common_host=
+    expected_repo="$(printf '%s' "$TARGET_REPO" | tr '[:upper:]' '[:lower:]')"
+    fetch_urls="$(git -C "$WORKTREE" remote get-url --all origin)" || fail "remote origin não está configurado"
+    push_urls="$(git -C "$WORKTREE" remote get-url --push --all origin)" || fail "URL de push do origin não está configurada"
+    [ -n "$fetch_urls" ] || fail "remote origin não tem URL de fetch"
+    [ -n "$push_urls" ] || fail "remote origin não tem URL de push"
+    while IFS= read -r url; do
+        [ -n "$url" ] || continue
+        identity="$(remote_identity "$url")" || fail "URL do origin não identifica um repo GitHub: $url"
+        host="${identity%%|*}"
+        repo="${identity#*|}"
+        [ "$repo" = "$expected_repo" ] || fail "origin aponta para $repo, mas o destino aprovado é $TARGET_REPO"
+        if [ -n "$common_host" ] && [ "$host" != "$common_host" ]; then
+            fail "URLs do origin apontam para hosts diferentes"
+        fi
+        common_host="$host"
+        fetch_count=$((fetch_count + 1))
+    done <<< "$fetch_urls"
+    while IFS= read -r url; do
+        [ -n "$url" ] || continue
+        identity="$(remote_identity "$url")" || fail "URL de push do origin não identifica um repo GitHub: $url"
+        host="${identity%%|*}"
+        repo="${identity#*|}"
+        [ "$repo" = "$expected_repo" ] || fail "push do origin aponta para $repo, mas o destino aprovado é $TARGET_REPO"
+        [ "$host" = "$common_host" ] || fail "URLs de fetch e push do origin apontam para hosts diferentes"
+        push_count=$((push_count + 1))
+    done <<< "$push_urls"
+    [ "$fetch_count" -gt 0 ] || fail "remote origin não tem URL de fetch"
+    [ "$push_count" -eq 1 ] || fail "origin precisa ter exatamente uma URL de push"
+    if [ -n "${GH_HOST:-}" ] && [ "$(printf '%s' "$GH_HOST" | tr '[:upper:]' '[:lower:]')" != "$common_host" ]; then
+        fail "GH_HOST não corresponde ao host do origin ($common_host)"
+    fi
+    TARGET_HOST="$common_host"
+}
+
+preflight_github() {
+    local repo_info observed_repo permission
+    command -v gh >/dev/null 2>&1 || fail "gh CLI não está instalado; nenhum push foi feito"
+    GH_HOST="$TARGET_HOST" gh auth status --hostname "$TARGET_HOST" >/dev/null || fail "gh não está autenticado em $TARGET_HOST; nenhum push foi feito"
+    repo_info="$(GH_HOST="$TARGET_HOST" gh repo view "$TARGET_REPO" --json nameWithOwner,viewerPermission --jq '[.nameWithOwner, .viewerPermission] | @tsv')" || fail "sem acesso ao destino $TARGET_REPO via gh; nenhum push foi feito"
+    IFS=$'\t' read -r observed_repo permission <<< "$repo_info" || true
+    [ -n "$observed_repo" ] && [ "$(printf '%s' "$observed_repo" | tr '[:upper:]' '[:lower:]')" = "$(printf '%s' "$TARGET_REPO" | tr '[:upper:]' '[:lower:]')" ] || fail "gh resolveu um destino diferente de $TARGET_REPO; nenhum push foi feito"
+    case "$permission" in
+        WRITE|MAINTAIN|ADMIN) ;;
+        *) fail "gh não tem permissão de escrita em $TARGET_REPO (viewerPermission=$permission); nenhum push foi feito" ;;
+    esac
+}
+
 publish() {
-    local push_command pr_command
+    local push_command pr_command current_branch dirty remote_branch remote_base
     if [ "$AUTHORIZED" = no ]; then
         echo 'cancelled; no push or PR action created'
         return 0
     fi
     [ "$AUTHORIZED" = yes ] || fail "--authorized yes|no é obrigatório"
-    push_command="git -C $(printf '%q' "$WORKTREE") push -u origin $(printf '%q' "$BRANCH")"
+    [ -r "$BODY_FILE" ] || fail "corpo da PR indisponível; nenhum push foi feito"
+    current_branch="$(git -C "$WORKTREE" symbolic-ref --short HEAD 2>/dev/null)" || fail "worktree não está em uma branch"
+    [ "$current_branch" = "$BRANCH" ] || fail "worktree está em $current_branch, não em $BRANCH"
+    dirty="$(git -C "$WORKTREE" status --porcelain=v1)"
+    [ -z "$dirty" ] || fail "worktree tem alterações sem commit; nenhum push foi feito"
+    push_command="git -C $(printf '%q' "$WORKTREE") push --atomic --force-with-lease=refs/heads/$(printf '%q' "$BRANCH"): -u origin $(printf '%q' "$BRANCH:refs/heads/$BRANCH")"
     pr_command="gh pr create --draft --repo $(printf '%q' "$TARGET_REPO") --base $(printf '%q' "$BASE") --head $(printf '%q' "$BRANCH") --title $(printf '%q' "$TITLE") --body-file $(printf '%q' "$BODY_FILE")"
     printf 'Push: %s\n' "$push_command"
     printf 'Draft PR: %s\n' "$pr_command"
     if [ "$EXECUTE" = true ]; then
-        git -C "$WORKTREE" push -u origin "$BRANCH"
-        gh pr create --draft --repo "$TARGET_REPO" --base "$BASE" --head "$BRANCH" --title "$TITLE" --body-file "$BODY_FILE"
+        validate_origin
+        remote_branch="$(git -C "$WORKTREE" ls-remote --refs origin "refs/heads/$BRANCH")" || fail "não foi possível consultar a branch remota; nenhum push foi feito"
+        [ -z "$remote_branch" ] || fail "branch remota já existe; nenhum push foi feito"
+        remote_base="$(git -C "$WORKTREE" ls-remote --refs origin "refs/heads/$BASE")" || fail "não foi possível consultar a base remota; nenhum push foi feito"
+        [ -n "$remote_base" ] || fail "base remota não existe; nenhum push foi feito"
+        preflight_github
+        if ! git -C "$WORKTREE" push --atomic --force-with-lease="refs/heads/$BRANCH:" -u origin "$BRANCH:refs/heads/$BRANCH"; then
+            fail "push atômico recusado; a branch remota pode ter surgido após a verificação e foi preservada"
+        fi
+        GH_HOST="$TARGET_HOST" gh pr create --draft --repo "$TARGET_REPO" --base "$BASE" --head "$BRANCH" --title "$TITLE" --body-file "$BODY_FILE"
     fi
 }
 
@@ -478,8 +524,13 @@ if [ "$COMMAND" = apply ] && [ "$AUTHORIZED" = no ]; then
 fi
 
 EXPECTED_PLAN_HASH="$PLAN_HASH"
-load_plan
+if [ "$COMMAND" = discover ]; then
+    load_source
+    print_discovery
+    exit 0
+fi
 
+load_plan
 if [ "$COMMAND" = preview ]; then
     print_preview
 elif [ "$COMMAND" = apply ]; then
