@@ -105,6 +105,11 @@ commit_repo "$SOURCE2" 'source fixture'
 write_agent "$TARGET2" '.claude/agents/origin-l3/review/existing.md' 'other-agent' 'Read, Grep' 'Read-only code review.' 'Existing path must remain unchanged.'
 write_agent "$TARGET2" '.claude/agents/elsewhere.md' 'origin-new-reviewer' 'Read, Grep' 'Read-only code review.' 'Existing name must remain unchanged.'
 commit_repo "$TARGET2" 'target fixture'
+BARE_TARGET="$TMP/target-remote.git"
+git init --bare -q "$BARE_TARGET"
+git --git-dir="$BARE_TARGET" symbolic-ref HEAD refs/heads/main
+git -C "$TARGET2" remote add origin "$BARE_TARGET"
+git -C "$TARGET2" push -q -u origin main
 
 PREVIEW="$(bash "$L3_PR" preview --source-repo "$SOURCE2" --source-slug origin --target-checkout "$TARGET2" --target-repo example/target --base main --branch feat/l3-agents-origin)"
 expect_has 'preview names the explicit target' 'Target: example/target' "$PREVIEW"
@@ -141,29 +146,30 @@ expect_true 'new branch starts at the confirmed base' test "$(git -C "$WORKTREE"
 expect_true 'generated body is complete in the worktree' grep -qF 'Complete second body line.' "$GENERATED"
 expect_true 'conflicting target file is preserved' grep -qF 'Existing path must remain unchanged.' "$WORKTREE/.claude/agents/origin-l3/review/existing.md"
 expect_true 'generated files do not enter the target checkout' test ! -e "$TARGET2/.claude/agents/origin-l3/review/valid.md"
+git -C "$WORKTREE" add -- .claude/agents/origin-l3/review/valid.md
+git -C "$WORKTREE" commit -q -m 'Add generated L3 review agent'
+PROPOSED_COMMIT="$(git -C "$WORKTREE" rev-parse HEAD)"
+expect_true 'generated commit is based directly on the selected base' test "$(git -C "$WORKTREE" rev-parse HEAD^)" = "$TARGET_HEAD"
 
 MOCK_BIN="$TMP/mock-bin"
 CALLS="$TMP/remote-calls"
 mkdir -p "$MOCK_BIN"
-cat > "$MOCK_BIN/git" <<'EOF'
-#!/usr/bin/env bash
-printf 'git' >> "$L3_CALLS"
-printf ' <%s>' "$@" >> "$L3_CALLS"
-printf '\n' >> "$L3_CALLS"
-EOF
 cat > "$MOCK_BIN/gh" <<'EOF'
 #!/usr/bin/env bash
 printf 'gh' >> "$L3_CALLS"
 printf ' <%s>' "$@" >> "$L3_CALLS"
 printf '\n' >> "$L3_CALLS"
 EOF
-chmod +x "$MOCK_BIN/git" "$MOCK_BIN/gh"
+chmod +x "$MOCK_BIN/gh"
 : > "$CALLS"
 printf '%s\n' 'Proposed PR body.' > "$TMP/body.md"
 L3_CALLS="$CALLS" PATH="$MOCK_BIN:$PATH" bash "$L3_PR" publish --worktree "$WORKTREE" --target-repo example/target --base main --branch "$BRANCH" --title 'Review agents from origin' --body-file "$TMP/body.md" --authorized no --execute > "$TMP/cancel-publish.txt"
 expect_true 'publication cancel triggers no remote commands' test ! -s "$CALLS"
 L3_CALLS="$CALLS" PATH="$MOCK_BIN:$PATH" bash "$L3_PR" publish --worktree "$WORKTREE" --target-repo example/target --base main --branch "$BRANCH" --title 'Review agents from origin' --body-file "$TMP/body.md" --authorized yes --execute > "$TMP/publish.txt"
-expect_has 'mock push targets only the proposed branch' 'git <-C> <'"$WORKTREE"'> <push> <-u> <origin> <feat/l3-agents-origin>' "$(cat "$CALLS")"
+expect_true 'publication pushes the proposed branch to the isolated target remote' test "$(git --git-dir="$BARE_TARGET" rev-parse "refs/heads/$BRANCH")" = "$PROPOSED_COMMIT"
+expect_true 'pushed commit retains the selected base as its parent' test "$(git --git-dir="$BARE_TARGET" rev-parse "refs/heads/$BRANCH^")" = "$TARGET_HEAD"
+REMOTE_CONTENT="$(git --git-dir="$BARE_TARGET" show "refs/heads/$BRANCH:.claude/agents/origin-l3/review/valid.md")"
+expect_has 'pushed destination contains the complete generated content' 'Complete second body line.' "$REMOTE_CONTENT"
 expect_has 'mock PR uses draft mode' 'gh <pr> <create> <--draft>' "$(cat "$CALLS")"
 expect_has 'mock PR uses explicit repo' '<--repo> <example/target>' "$(cat "$CALLS")"
 expect_has 'mock PR uses explicit base' '<--base> <main>' "$(cat "$CALLS")"
