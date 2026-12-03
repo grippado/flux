@@ -98,20 +98,140 @@ resolve_repo() {
 }
 
 agent_name() {
-    awk '{ sub(/\r$/, "") }
-         NR == 1 && $0 == "---" { in_front = 1; next }
-         in_front && $0 == "---" { exit }
-         in_front && $0 ~ /^name:[[:space:]]*/ {
-             sub(/^name:[[:space:]]*/, "")
-             sub(/\r$/, "")
-             gsub(/^\"|\"$/, "")
-             print
-             exit
-         }' "$1"
+    local parsed status
+    # Decode a deliberately bounded YAML scalar subset; ambiguous or unsupported forms fail before preview.
+    if parsed="$(awk '
+        function trim(value) {
+            sub(/^[ \t]+/, "", value)
+            sub(/[ \t]+$/, "", value)
+            return value
+        }
+        function parse_single(value,    i, ch, tail, closed) {
+            parsed = ""
+            closed = 0
+            for (i = 2; i <= length(value); i++) {
+                ch = substr(value, i, 1)
+                if (ch == quote_single) {
+                    if (substr(value, i + 1, 1) == quote_single) {
+                        parsed = parsed quote_single
+                        i++
+                        continue
+                    }
+                    tail = substr(value, i + 1)
+                    closed = 1
+                    break
+                }
+                if (ch == "\t") return 0
+                parsed = parsed ch
+            }
+            if (!closed) return 0
+            if (tail != "") {
+                if (substr(tail, 1, 1) !~ /[ \t]/) return 0
+                tail = trim(tail)
+                if (substr(tail, 1, 1) != "#") return 0
+            }
+            return 1
+        }
+        function parse_double(value,    i, ch, escaped, tail, closed) {
+            parsed = ""
+            closed = 0
+            for (i = 2; i <= length(value); i++) {
+                ch = substr(value, i, 1)
+                if (ch == quote_double) {
+                    tail = substr(value, i + 1)
+                    closed = 1
+                    break
+                }
+                if (ch == "\t") return 0
+                if (ch == "\\") {
+                    escaped = substr(value, i + 1, 1)
+                    if (escaped == quote_double || escaped == "\\" || escaped == "/") {
+                        parsed = parsed escaped
+                        i++
+                        continue
+                    }
+                    return 0
+                }
+                parsed = parsed ch
+            }
+            if (!closed) return 0
+            if (tail != "") {
+                if (substr(tail, 1, 1) !~ /[ \t]/) return 0
+                tail = trim(tail)
+                if (substr(tail, 1, 1) != "#") return 0
+            }
+            return 1
+        }
+        function parse_plain(value,    i, ch, previous, next_char, lower) {
+            if (value == "" || substr(value, 1, 1) ~ /[!&*{},#|>@`\047\"]/) return 0
+            if (substr(value, 1, 1) ~ /[-?:]/ && substr(value, 2, 1) ~ /[ \t]/) return 0
+            for (i = 1; i <= length(value); i++) {
+                ch = substr(value, i, 1)
+                previous = (i > 1 ? substr(value, i - 1, 1) : "")
+                next_char = substr(value, i + 1, 1)
+                if (ch == "\t") return 0
+                if (ch == "#" && previous ~ /[ \t]/) {
+                    value = trim(substr(value, 1, i - 1))
+                    break
+                }
+                if (ch == ":" && next_char ~ /[ \t]/) return 0
+            }
+            if (value == "") return 0
+            lower = tolower(value)
+            if (lower == "null" || lower == "~" || lower == "true" || lower == "false" ||
+                lower == "yes" || lower == "no" || lower == "on" || lower == "off" ||
+                lower == "y" || lower == "n") return 0
+            if (value ~ /^[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?$/ ||
+                tolower(value) ~ /^[+-]?(0x[0-9a-f]+|0o[0-7]+|0b[01]+|\.inf|\.nan)$/ ||
+                value ~ /^[0-9]{4}-[0-9]{2}-[0-9]{2}([Tt ][0-9:.+-]+Z?)?$/) return 0
+            parsed = value
+            return 1
+        }
+        BEGIN {
+            quote_single = sprintf("%c", 39)
+            quote_double = sprintf("%c", 34)
+        }
+        { sub(/\r$/, "") }
+        NR == 1 && $0 == "---" { in_front = 1; next }
+        in_front && $0 == "---" { exit }
+        in_front && $0 ~ /^name:[ \t]*/ {
+            if (found) exit 2
+            found = 1
+            value = $0
+            sub(/^name:[ \t]*/, "", value)
+            value = trim(value)
+            if (substr(value, 1, 1) == quote_single) {
+                if (!parse_single(value)) exit 2
+            } else if (substr(value, 1, 1) == quote_double) {
+                if (!parse_double(value)) exit 2
+            } else if (!parse_plain(value)) exit 2
+            print parsed
+            exit
+        }
+        END { if (!found) exit 1 }
+    ' "$1")"; then
+        printf '%s' "$parsed"
+    else
+        status=$?
+        [ "$status" -eq 1 ] && return 0
+        fail "scalar YAML de name inválido ou não suportado em $1; escapes YAML fora do subconjunto suportado e scalars multilinha são recusados"
+    fi
+}
+
+serialize_agent_name() {
+    local value="$1" escaped
+    case "$value" in
+        ''|*[!A-Za-z0-9._-]*)
+            escaped="$(printf '%s' "$value" | sed "s/'/''/g")"
+            printf "'%s'" "$escaped"
+            ;;
+        *) printf '%s' "$value" ;;
+    esac
 }
 
 rewrite_name() {
-    local input="$1" output="$2" name="$3" line status newline carriage in_front=false found=false
+    local input="$1" output="$2" name="$3" serialized_name line status newline carriage in_front=false found=false
+    serialized_name="$(serialize_agent_name "$name")"
     : > "$output"
     exec 3< "$input"
     while :; do
@@ -130,7 +250,7 @@ rewrite_name() {
         elif [ "$in_front" = true ] && [ "$line" = '---' ]; then
             in_front=false
         elif [ "$in_front" = true ] && [[ "$line" =~ ^name:[[:space:]]* ]]; then
-            line="name: $name"
+            line="name: $serialized_name"
             found=true
         fi
         printf '%s%s%s' "$line" "$carriage" "$newline" >> "$output"

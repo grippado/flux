@@ -151,9 +151,34 @@ write_agent "$SOURCE2" '.claude/agents/review/new.md' 'new-reviewer' 'Read, Grep
 write_agent "$SOURCE2" '.claude/agents/review/valid.md' 'valid-reviewer' 'Read, Grep' 'Read-only code review.' 'Complete first body line.
 Complete second body line.'
 write_agent "$SOURCE2" '.claude/agents/repo-owner.md' 'dumps-repo-owner' 'Read, Grep' 'Read-only code review.' 'Slug prefix regression body.'
+mkdir -p "$SOURCE2/.claude/agents/review"
+cat > "$SOURCE2/.claude/agents/review/single-quoted.md" <<'EOF'
+---
+name: 'architecture-review'
+description: "Single quoted name fixture."
+tools: Read, Grep
+---
+Single quoted scalar body.
+EOF
+cat > "$SOURCE2/.claude/agents/review/double-quoted.md" <<'EOF'
+---
+name: "double-architecture-review"
+description: "Double quoted name fixture."
+tools: Read, Grep
+---
+Double quoted scalar body.
+EOF
+cat > "$SOURCE2/.claude/agents/review/unsupported-escape.md" <<'EOF'
+---
+name: "\u0061rchitecture-review"
+description: "Unsupported YAML escape fixture."
+tools: Read, Grep
+---
+The valid YAML escape is intentionally outside the helper's supported name scalar subset.
+EOF
 commit_repo "$SOURCE2" 'source fixture'
 SELECTED_SOURCE2="$TMP/source2-selected.z"
-write_agent_list "$SELECTED_SOURCE2" '.claude/agents/review/existing.md' '.claude/agents/review/new.md' '.claude/agents/review/valid.md' '.claude/agents/repo-owner.md'
+write_agent_list "$SELECTED_SOURCE2" '.claude/agents/review/existing.md' '.claude/agents/review/new.md' '.claude/agents/review/valid.md' '.claude/agents/repo-owner.md' '.claude/agents/review/single-quoted.md' '.claude/agents/review/double-quoted.md'
 write_agent "$TARGET2" '.claude/agents/origin-l3/review/existing.md' 'other-agent' 'Read, Grep' 'Read-only code review.' 'Existing path must remain unchanged.'
 write_agent "$TARGET2" '.claude/agents/elsewhere.md' 'origin-new-reviewer' 'Read, Grep' 'Read-only code review.' 'Existing name must remain unchanged.'
 commit_repo "$TARGET2" 'target fixture'
@@ -189,9 +214,20 @@ expect_has 'name conflict is shown before writing' 'name: já existe na base' "$
 expect_has 'full diff includes first body line' '+Complete first body line.' "$PREVIEW"
 expect_has 'full diff includes second body line' '+Complete second body line.' "$PREVIEW"
 expect_has 'valid path is proposed' '.claude/agents/review/valid.md -> .claude/agents/origin-l3/review/valid.md' "$PREVIEW"
+expect_has 'single quoted name keeps its YAML semantic value in the preview diff' '+name: origin-architecture-review' "$PREVIEW"
+expect_has 'single quoted name path is proposed' '.claude/agents/review/single-quoted.md -> .claude/agents/origin-l3/review/single-quoted.md' "$PREVIEW"
+expect_has 'double quoted name keeps its YAML semantic value in the preview diff' '+name: origin-double-architecture-review' "$PREVIEW"
+expect_has 'plain scalar names remain supported in the preview diff' '+name: origin-valid-reviewer' "$PREVIEW"
 expect_not_has 'conflicting file is absent from proposed diff' '+Conflicting path content.' "$PREVIEW"
 PLAN_HASH="$(printf '%s\n' "$PREVIEW" | sed -n 's/^Plan hash: //p')"
 expect_true 'preview emits a plan hash' test -n "$PLAN_HASH"
+
+UNSUPPORTED_LIST="$TMP/unsupported-name.z"
+write_agent_list "$UNSUPPORTED_LIST" '.claude/agents/review/unsupported-escape.md'
+expect_failure 'unsupported but valid YAML name escape is rejected before preview' bash "$L3_PR" preview --source-repo "$SOURCE2" --source-slug origin --agent-list "$UNSUPPORTED_LIST" --target-checkout "$TARGET2" --target-repo example/target --base main --branch feat/l3-agents-unsupported
+expect_has 'unsupported name error explains the rejected scalar' 'scalar YAML de name inválido ou não suportado' "$(cat "$TMP/expected-failure.out")"
+expect_not_has 'unsupported name rejection prints no target preview' 'Target:' "$(cat "$TMP/expected-failure.out")"
+expect_not_has 'unsupported name rejection prints no diff' 'Full diff:' "$(cat "$TMP/expected-failure.out")"
 
 DUMP_PREVIEW="$(bash "$L3_PR" preview --source-repo "$SOURCE2" --source-slug dumps --agent-list "$SELECTED_SOURCE2" --target-checkout "$TARGET2" --target-repo example/target --base main --branch feat/l3-agents-dumps)"
 expect_has 'existing slug prefix is not duplicated' 'name: dumps-repo-owner' "$DUMP_PREVIEW"
@@ -237,12 +273,16 @@ expect_true 'cancel leaves no generated target path' test ! -e "$TARGET2/.claude
 
 APPLY="$(bash "$L3_PR" apply --source-repo "$SOURCE2" --source-slug origin --agent-list "$SELECTED_SOURCE2" --target-checkout "$TARGET2" --target-repo example/target --base main --branch "$BRANCH" --plan-hash "$PLAN_HASH" --authorized yes)"
 GENERATED="$WORKTREE/.claude/agents/origin-l3/review/valid.md"
+SINGLE_GENERATED="$WORKTREE/.claude/agents/origin-l3/review/single-quoted.md"
+DOUBLE_GENERATED="$WORKTREE/.claude/agents/origin-l3/review/double-quoted.md"
 expect_has 'approved apply creates the isolated worktree' "worktree: $WORKTREE" "$APPLY"
 expect_true 'new branch starts at the confirmed base' test "$(git -C "$WORKTREE" rev-parse HEAD)" = "$TARGET_HEAD"
 expect_true 'generated body is complete in the worktree' grep -qF 'Complete second body line.' "$GENERATED"
+expect_true 'single quoted name is serialized with the correct semantic value' grep -Fxq 'name: origin-architecture-review' "$SINGLE_GENERATED"
+expect_true 'double quoted name is serialized with the correct semantic value' grep -Fxq 'name: origin-double-architecture-review' "$DOUBLE_GENERATED"
 expect_true 'conflicting target file is preserved' grep -qF 'Existing path must remain unchanged.' "$WORKTREE/.claude/agents/origin-l3/review/existing.md"
 expect_true 'generated files do not enter the target checkout' test ! -e "$TARGET2/.claude/agents/origin-l3/review/valid.md"
-git -C "$WORKTREE" add -- .claude/agents/origin-l3/review/valid.md .claude/agents/origin-l3/repo-owner.md
+git -C "$WORKTREE" add -- .claude/agents/origin-l3/review/valid.md .claude/agents/origin-l3/review/single-quoted.md .claude/agents/origin-l3/review/double-quoted.md .claude/agents/origin-l3/repo-owner.md
 git -C "$WORKTREE" commit -q -m 'Add generated L3 review agent'
 PROPOSED_COMMIT="$(git -C "$WORKTREE" rev-parse HEAD)"
 expect_true 'generated commit is based directly on the selected base' test "$(git -C "$WORKTREE" rev-parse HEAD^)" = "$TARGET_HEAD"
@@ -289,6 +329,10 @@ expect_true 'publication pushes the proposed branch to the isolated target remot
 expect_true 'pushed commit retains the selected base as its parent' test "$(git --git-dir="$BARE_TARGET" rev-parse "refs/heads/$BRANCH^")" = "$TARGET_HEAD"
 REMOTE_CONTENT="$(git --git-dir="$BARE_TARGET" show "refs/heads/$BRANCH:.claude/agents/origin-l3/review/valid.md")"
 expect_has 'pushed destination contains the complete generated content' 'Complete second body line.' "$REMOTE_CONTENT"
+REMOTE_SINGLE_CONTENT="$(git --git-dir="$BARE_TARGET" show "refs/heads/$BRANCH:.claude/agents/origin-l3/review/single-quoted.md")"
+expect_has 'published single quoted name retains the correct final name' 'name: origin-architecture-review' "$REMOTE_SINGLE_CONTENT"
+REMOTE_DOUBLE_CONTENT="$(git --git-dir="$BARE_TARGET" show "refs/heads/$BRANCH:.claude/agents/origin-l3/review/double-quoted.md")"
+expect_has 'published double quoted name retains the correct final name' 'name: origin-double-architecture-review' "$REMOTE_DOUBLE_CONTENT"
 expect_true 'GitHub auth and target access are checked before push and draft creation' test "$(tr '\n' ' ' < "$EVENTS")" = 'auth repo push pr '
 expect_has 'mock PR uses draft mode' 'gh <pr> <create> <--draft>' "$(cat "$CALLS")"
 expect_has 'mock PR uses explicit repo' '<--repo> <example/target>' "$(cat "$CALLS")"
