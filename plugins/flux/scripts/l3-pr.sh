@@ -187,35 +187,73 @@ agent_name() {
             parsed = value
             return 1
         }
+        function name_key_length(line,    key, position, key_i, key_quote) {
+            if (substr(line, 1, 4) == "name") {
+                position = 5
+                while (substr(line, position, 1) == " " || substr(line, position, 1) == "\t") position++
+                if (substr(line, position, 1) == ":") return position
+            }
+            for (key_i = 1; key_i <= 2; key_i++) {
+                key_quote = (key_i == 1 ? quote_single : quote_double)
+                key = key_quote "name" key_quote
+                if (substr(line, 1, length(key)) != key) continue
+                position = length(key) + 1
+                while (substr(line, position, 1) == " " || substr(line, position, 1) == "\t") position++
+                if (substr(line, position, 1) == ":") return position
+            }
+            return 0
+        }
         BEGIN {
             quote_single = sprintf("%c", 39)
             quote_double = sprintf("%c", 34)
         }
         { sub(/\r$/, "") }
-        NR == 1 && $0 == "---" { in_front = 1; next }
-        in_front && $0 == "---" { exit }
-        in_front && $0 ~ /^name:[ \t]*/ {
-            if (found) exit 2
-            found = 1
-            value = $0
-            sub(/^name:[ \t]*/, "", value)
+        NR == 1 && $0 == "---" { in_front = 1; frontmatter_found = 1; next }
+        in_front && $0 == "---" { in_front = 0; frontmatter_closed = 1; next }
+        in_front && (key_length = name_key_length($0)) > 0 {
+            name_count++
+            if (name_count > 1) {
+                duplicate_name = 1
+                next
+            }
+            value = substr($0, key_length + 1)
             value = trim(value)
             if (substr(value, 1, 1) == quote_single) {
-                if (!parse_single(value)) exit 2
+                if (!parse_single(value)) parse_invalid = 1
             } else if (substr(value, 1, 1) == quote_double) {
-                if (!parse_double(value)) exit 2
-            } else if (!parse_plain(value)) exit 2
-            print parsed
-            exit
+                if (!parse_double(value)) parse_invalid = 1
+            } else if (!parse_plain(value)) parse_invalid = 1
+            if (!parse_invalid) parsed_name = parsed
+            next
         }
-        END { if (!found) exit 1 }
+        END {
+            if (duplicate_name) exit 3
+            if (!frontmatter_found || name_count == 0) exit 1
+            if (!frontmatter_closed || parse_invalid) exit 2
+            print parsed_name
+        }
     ' "$1")"; then
         printf '%s' "$parsed"
     else
         status=$?
         [ "$status" -eq 1 ] && return 0
+        [ "$status" -eq 3 ] && fail "frontmatter contém múltiplas chaves name em $1"
         fail "scalar YAML de name inválido ou não suportado em $1; escapes YAML fora do subconjunto suportado e scalars multilinha são recusados"
     fi
+}
+
+name_key_prefix() {
+    local line="$1" base remainder
+    for base in name "'name'" '"name"'; do
+        if [[ "$line" == "$base"* ]]; then
+            remainder="${line:${#base}}"
+            if [[ "$remainder" =~ ^[[:space:]]*: ]]; then
+                printf '%s%s' "$base" "${BASH_REMATCH[0]}"
+                return 0
+            fi
+        fi
+    done
+    return 1
 }
 
 serialize_agent_name() {
@@ -230,7 +268,9 @@ serialize_agent_name() {
 }
 
 rewrite_name() {
-    local input="$1" output="$2" name="$3" serialized_name line status newline carriage in_front=false found=false
+    local input="$1" output="$2" name="$3" serialized_name line status newline carriage found_count=0 in_front=false prefix remainder original_name
+    original_name="$(agent_name "$input")"
+    [ -n "$original_name" ] || fail "agent sem name: no frontmatter"
     serialized_name="$(serialize_agent_name "$name")"
     : > "$output"
     exec 3< "$input"
@@ -249,15 +289,21 @@ rewrite_name() {
             in_front=true
         elif [ "$in_front" = true ] && [ "$line" = '---' ]; then
             in_front=false
-        elif [ "$in_front" = true ] && [[ "$line" =~ ^name:[[:space:]]* ]]; then
-            line="name: $serialized_name"
-            found=true
+        elif [ "$in_front" = true ] && prefix="$(name_key_prefix "$line")"; then
+            found_count=$((found_count + 1))
+            [ "$found_count" -eq 1 ] || fail "frontmatter contém múltiplas chaves name em $input"
+            remainder="${line:${#prefix}}"
+            while [[ "$remainder" == ' '* || "$remainder" == $'\t'* ]]; do
+                prefix="$prefix${remainder:0:1}"
+                remainder="${remainder:1}"
+            done
+            line="$prefix$serialized_name"
         fi
         printf '%s%s%s' "$line" "$carriage" "$newline" >> "$output"
         [ "$status" -ne 0 ] && break
     done
     exec 3<&-
-    [ "$found" = true ] || fail "agent sem name: no frontmatter"
+    [ "$found_count" -eq 1 ] || fail "frontmatter deve conter exatamente uma chave name em $input"
 }
 
 load_selected_agents() {

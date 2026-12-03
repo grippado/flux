@@ -176,6 +176,16 @@ tools: Read, Grep
 ---
 The valid YAML escape is intentionally outside the helper's supported name scalar subset.
 EOF
+cat > "$SOURCE2/.claude/agents/review/duplicate-name.md" <<'EOF'
+---
+name: first-reviewer
+'name': 'second-reviewer'
+"name": "third-reviewer"
+description: "Duplicate key fixture."
+tools: Read, Grep
+---
+Duplicate name keys must never produce a preview.
+EOF
 commit_repo "$SOURCE2" 'source fixture'
 SELECTED_SOURCE2="$TMP/source2-selected.z"
 write_agent_list "$SELECTED_SOURCE2" '.claude/agents/review/existing.md' '.claude/agents/review/new.md' '.claude/agents/review/valid.md' '.claude/agents/repo-owner.md' '.claude/agents/review/single-quoted.md' '.claude/agents/review/double-quoted.md'
@@ -228,6 +238,13 @@ expect_failure 'unsupported but valid YAML name escape is rejected before previe
 expect_has 'unsupported name error explains the rejected scalar' 'scalar YAML de name inválido ou não suportado' "$(cat "$TMP/expected-failure.out")"
 expect_not_has 'unsupported name rejection prints no target preview' 'Target:' "$(cat "$TMP/expected-failure.out")"
 expect_not_has 'unsupported name rejection prints no diff' 'Full diff:' "$(cat "$TMP/expected-failure.out")"
+
+DUPLICATE_LIST="$TMP/duplicate-name.z"
+write_agent_list "$DUPLICATE_LIST" '.claude/agents/review/duplicate-name.md'
+expect_failure 'plain and quoted duplicate name keys are rejected before preview' bash "$L3_PR" preview --source-repo "$SOURCE2" --source-slug origin --agent-list "$DUPLICATE_LIST" --target-checkout "$TARGET2" --target-repo example/target --base main --branch feat/l3-agents-duplicate-name
+expect_has 'duplicate name error is explicit' 'frontmatter contém múltiplas chaves name' "$(cat "$TMP/expected-failure.out")"
+expect_not_has 'duplicate name rejection prints no target preview' 'Target:' "$(cat "$TMP/expected-failure.out")"
+expect_not_has 'duplicate name rejection prints no diff' 'Full diff:' "$(cat "$TMP/expected-failure.out")"
 
 DUMP_PREVIEW="$(bash "$L3_PR" preview --source-repo "$SOURCE2" --source-slug dumps --agent-list "$SELECTED_SOURCE2" --target-checkout "$TARGET2" --target-repo example/target --base main --branch feat/l3-agents-dumps)"
 expect_has 'existing slug prefix is not duplicated' 'name: dumps-repo-owner' "$DUMP_PREVIEW"

@@ -11,6 +11,7 @@ requires:
     - file: shared/kit-format.md
     - file: shared/slack-directory.md
     - file: shared/review-agents.md
+    - file: shared/preflight.md
     - file: shared/hitl.md
     - file: shared/worktree-discipline.md
     - file: scripts/l3-pr.sh
