@@ -435,7 +435,16 @@ assert_no_symlink_in_repo_path() {
 }
 
 reject_base_agent_symlinks() {
-    local entries_file="$TEMP_ROOT/base-agent-tree.z" entry metadata mode path
+    local claude_entry_file="$TEMP_ROOT/base-claude-tree.z" entries_file="$TEMP_ROOT/base-agent-tree.z" entry metadata mode path
+    git_at "$TARGET_ROOT" ls-tree -z "$BASE" -- .claude > "$claude_entry_file" || fail "não foi possível inspecionar .claude na base"
+    while IFS= read -r -d '' entry; do
+        metadata="${entry%%$'\t'*}"
+        mode="${metadata%% *}"
+        if [ "$mode" = 120000 ]; then
+            path="${entry#*$'\t'}"
+            fail "base contém symlink não suportado no ancestral de agents: $path"
+        fi
+    done < "$claude_entry_file"
     git_at "$TARGET_ROOT" ls-tree -r -z "$BASE" -- .claude/agents > "$entries_file" || fail "não foi possível inspecionar agents da base"
     while IFS= read -r -d '' entry; do
         metadata="${entry%%$'\t'*}"

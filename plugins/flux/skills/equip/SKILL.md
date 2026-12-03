@@ -517,6 +517,8 @@ done
 Apagar a lista temporária ao encerrar. Ela não contém conteúdo dos agents nem altera qualquer checkout.
 
 **Gate A: destino explícito** (`${FLUX_ROOT}/shared/hitl.md`). Nada é inferido nem assumido em silêncio.
+Os menus descritos aqui são conteúdo de domínio; cada gate usa a `GateSpec` de
+`${FLUX_ROOT}/shared/hitl.md` para validar, renderizar e registrar o estado, sem replicar a spec.
 O usuário confirma **os três**, e a confirmação nomeia cada um:
 
 1. **Repo de destino** (`owner/name`) e o checkout local dele. Candidatos: repos do workspace que não

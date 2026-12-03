@@ -120,11 +120,16 @@ expect_has 'equip export tool allowlist is closed to Read Grep and Glob' 'Read, 
 expect_has 'equip excludes missing tools as unsafe by default' 'omissão não significa read-only' "$STEP4E"
 expect_has 'equip excludes unknown and MCP tools' 'ferramenta desconhecida, ferramenta MCP' "$STEP4E"
 expect_has 'equip documents fail-closed symlink limitation' 'o helper não segue links simbólicos para esta proposta' "$STEP4E"
+expect_has 'equip delegates gate validation and state to the shared GateSpec' 'cada gate usa a GateSpec de' "$(printf '%s\n' "$STEP4E" | tr -d '`')"
 expect_has 'helper checks base tree symlink modes without snapshotting' "ls-tree -r -z \"\$BASE\" -- .claude/agents" "$HELPER"
+expect_has 'helper checks the base .claude entry' "ls-tree -z \"\$BASE\" -- .claude" "$HELPER"
 expect_has 'helper rejects Git symlink mode 120000' "[ \"\$mode\" = 120000 ]" "$HELPER"
 expect_has 'helper scans checkout links without following them' "find \"\$agent_root\" -type l -print0" "$HELPER"
 expect_has 'helper rejects symlink components in approved source paths' "assert_no_symlink_in_repo_path \"\$SOURCE_ROOT\" \"\$relative\" \"agent aprovado\"" "$HELPER"
 expect_not_has 'helper does not snapshot or extract target base' "git_at \"\$TARGET_ROOT\" archive" "$HELPER"
+BASE_CLAUDE_SYMLINK_LINE="$(printf '%s\n' "$HELPER" | grep -n -F "ls-tree -z \"\$BASE\" -- .claude" | head -n 1 | cut -d: -f1)"
+BASE_AGENTS_SYMLINK_LINE="$(printf '%s\n' "$HELPER" | grep -n -F "ls-tree -r -z \"\$BASE\" -- .claude/agents" | head -n 1 | cut -d: -f1)"
+expect_true 'helper checks .claude symlink before .claude/agents' test "$BASE_CLAUDE_SYMLINK_LINE" -lt "$BASE_AGENTS_SYMLINK_LINE"
 expect_has 'equip hard-requires the Codex compatibility contract' 'file: shared/codex-compat.md' "$(sed -n '/^  hard:/,/^  soft:/p' "$SKILL")"
 expect_has 'shared preflight defines missing local target checkout degradation' 'destino sem checkout local' "$(cat "$PREFLIGHT")"
 expect_has 'shared preflight distinguishes missing gh executable' 'gh ausente' "$(cat "$PREFLIGHT")"
@@ -571,6 +576,14 @@ printf '%s\n' 'root link target' > "$TARGET_BASE_ROOT_SYMLINK/agent-store/agent.
 ln -s ../agent-store "$TARGET_BASE_ROOT_SYMLINK/.claude/agents"
 commit_repo "$TARGET_BASE_ROOT_SYMLINK" 'target base root symlink fixture'
 assert_symlink_preview_rejected 'base agents root symlink blocks preview' "$TARGET_BASE_ROOT_SYMLINK" feat/base-root-symlink 'base contém symlink não suportado em .claude/agents: .claude/agents'
+
+TARGET_BASE_CLAUDE_SYMLINK="$TMP/target-base-claude-symlink"
+init_repo "$TARGET_BASE_CLAUDE_SYMLINK"
+mkdir -p "$TARGET_BASE_CLAUDE_SYMLINK/claude-store/agents"
+printf '%s\n' 'ancestor symlink target' > "$TARGET_BASE_CLAUDE_SYMLINK/claude-store/agents/agent.md"
+ln -s claude-store "$TARGET_BASE_CLAUDE_SYMLINK/.claude"
+commit_repo "$TARGET_BASE_CLAUDE_SYMLINK" 'target base .claude ancestor symlink fixture'
+assert_symlink_preview_rejected 'base .claude ancestor symlink blocks preview' "$TARGET_BASE_CLAUDE_SYMLINK" feat/base-claude-symlink 'base contém symlink não suportado no ancestral de agents: .claude'
 
 TARGET_CHECKOUT_FILE_SYMLINK="$TMP/target-checkout-file-symlink"
 init_repo "$TARGET_CHECKOUT_FILE_SYMLINK"
