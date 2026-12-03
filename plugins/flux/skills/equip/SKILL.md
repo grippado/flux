@@ -181,7 +181,7 @@ diz isso em vez de deixar o usuário descobrir sozinho que o `build` não o acha
 |---|---|---|
 | **L0 motor** | `<repo>/.claude/commands/<EXEC_COMMAND>.md` existe? Senão, o `EXEC_FALLBACK` que resolve **para este repo** (chave do slug, senão `default`) está declarado **e** invocável na sessão? | `nativo` / `exec_fallback` / `ausente` |
 | **L2 specialists locais** | cascata de descoberta do `${FLUX_ROOT}/shared/review-agents.md`, passo 1a, **incluindo o 1a-bis** | `disponivel` / `ausente` / `inalcancavel` |
-| **L3 specialists do repo** | varredura filtrada do `review-agents.md`, passo 1b | `disponivel` / `ausente` |
+| **L3 specialists do repo** | com `--l3-pr`, descoberta, leitura e classificação do passo 1b são delegadas ao subagente read-only do Step 4e; nos outros caminhos, vale a varredura filtrada de `review-agents.md` | `disponivel` / `ausente` |
 
 Três leituras do inventário mudam o que o verbo faz:
 
@@ -192,8 +192,9 @@ Três leituras do inventário mudam o que o verbo faz:
 - **Motor `nativo` encerra a metade L0**: não se propõe fallback ao lado de motor nativo.
 
 4. Com `--l3-pr`, inclusive sob `--dry`, o inventário segue diretamente para o **Step 4e**; os Steps
-   2 a 7 não rodam. O modo `--l3-pr --dry` usa a descoberta somente de origem descrita lá e não
-   avalia o destino.
+   2 a 7 não rodam. A main não lê nem classifica conteúdo de agents inline: no caminho `--l3-pr`,
+   aguarda o retorno estruturado do subagente read-only do Step 4e para fechar o estado L3 e emitir o
+   banner. O modo `--l3-pr --dry` usa essa descoberta somente de origem e não avalia o destino.
 
 5. Sem `--l3-pr`, com `--dry`, imprimir banner + inventário + plano de equipagem (o que seria escrito,
    onde, com que nome) e **parar**. Nenhum gate abre no `--dry`: uma pergunta feita numa execução que
@@ -421,8 +422,10 @@ resolvido e o esqueleto, e **parar**; nenhum gate abre e nada é escrito.
 
 ## Step 4e — PR de agents L3 (`--l3-pr`)
 
-Modo próprio, opt-in: roda **depois do Step 1** (o inventário e o banner valem) e **no lugar** dos Steps
-2 a 7. Sob `--from-map`, recusa antes de qualquer gate: filho de `map` não abre gates. `--engine-only`,
+Modo próprio, opt-in: roda **depois da resolução e do inventário não textual do Step 1** e **no lugar**
+dos Steps 2 a 7. Antes de emitir o banner final, a main despacha a seleção read-only descrita abaixo;
+o banner incorpora o retorno dela. Sob `--from-map`, recusa antes de qualquer gate: filho de `map` não
+abre gates. `--engine-only`,
 `--agents-only`, `--expose-l3` e `--from-kit` junto com ele são ignorados, com uma linha dizendo isso.
 Esses caminhos seguem exatamente como estavam; esta flag não os altera.
 
@@ -458,20 +461,42 @@ publicação. O verbo propõe; quem aprova é a pessoa, em dois gates separados.
 - Origem sem L3 `disponivel`, ou nenhum elegível depois do filtro: dizer isso e **parar**. Não há o que
   propor.
 
-**Seleção antes do Gate A.** Percorrer a origem com o comando canônico de descoberta de
-`${FLUX_ROOT}/shared/review-agents.md`, passo 1b (`find -L ... -maxdepth 4 -type f -name '*.md'`),
-e identificar a membership L3 completa usando todos os critérios compartilhados. Em seguida, classificar
-a intenção e as tools de cada member para a exportação: registrar `L3_MEMBER_PATHS` sem alterar a
-membership canônica, depois registrar em `APPROVED_L3_PATHS` somente o subconjunto de review-only,
-read-only. Para cada member excluído da exportação, registrar o motivo (intenção mista, capacidade de
-escrita, `name:` ausente ou inválido). Não reaplicar a decisão por grep ou regex. Normalizar cada path
-aprovado como `.claude/agents/<path relativo à raiz de agents>` e serializá-los numa lista temporária
-NUL-delimited que só contém as aprovações de exportação. O helper nunca descobre ou reclassifica agents.
+**Seleção read-only antes do Gate A.** A leitura dos agents e a classificação não rodam na main. A main
+despacha um único `Task` de exploração read-only (`Explore` quando o harness oferece esse tipo; no
+Codex, delegação nativa pelo adaptador de `${FLUX_ROOT}/shared/codex-compat.md`) para o checkout de
+origem, antes do Gate A e também no caminho `--dry`. O prompt é autocontido: inclui o path do checkout,
+o slug da origem, o contrato `${FLUX_ROOT}/shared/review-agents.md` passo 1b e este contrato de
+exportação. O subagente executa o comando canônico de descoberta nesse checkout, avalia os candidates
+encontrados e consulta o contrato compartilhado como fonte única; não substitui nem reimplementa a
+descoberta canônica. Não abre gate, não escreve em disco, não cria branch e não faz ação remota.
+
+O retorno deve ser estruturado e curto (menos de 40 linhas), sem conteúdo de agents nem diff, com:
+
+1. `candidates`: paths do comando canônico de descoberta e, para cada agent candidate, membership L3
+   sim/não e o critério compartilhado aplicável; arquivos `.md` que não são agents não entram como
+   excluídos.
+2. `canonical_l3_members`: paths que satisfazem o contrato compartilhado, sem reduzir a membership
+   pelo filtro específico deste fluxo.
+3. `export_eligible_paths`: somente o subconjunto L3 cuja intenção é exclusivamente review/análise
+   read-only e cujas tools não permitem escrita.
+4. `excluded`: cada agent candidate fora da membership e cada member que não pode ser exportado, com
+   o motivo correspondente; reportar também arquivos não versionados/modificados e `name:` ausente ou
+   inválido, sem listar documentos que não são agents.
+5. `preview_metadata`: slug e commit de origem, path de cada agent elegível, `name` semântico,
+   `name` transformado e path de destino previsto sob `.claude/agents/<slug>-l3/`.
+
+A main usa esse retorno para fechar o campo L3 do banner, mostrar seleção e exclusões e abrir o Gate A.
+Ela não lê os arquivos para conferir ou refazer a classificação. Se o despacho falhar, retornar formato
+incompleto ou deixar membership/eligibilidade ambígua, parar antes do Gate A e da prévia. Depois do Gate
+A, normalizar apenas `export_eligible_paths` como `.claude/agents/<path relativo à raiz de agents>` e
+serializá-los em `APPROVED_AGENT_LIST`, uma lista temporária NUL-delimited. Somente essa seleção aprovada
+segue ao helper. O helper valida que os paths aprovados existem, são versionados e estão limpos; não
+descobre agents, não classifica conteúdo nem altera a seleção.
 
 ```bash
 APPROVED_AGENT_LIST="$(mktemp "${TMPDIR:-/tmp}/flux-l3-agents.XXXXXX")"
 : > "$APPROVED_AGENT_LIST"
-for approved_path in "${APPROVED_L3_PATHS[@]}"; do
+for approved_path in "${export_eligible_paths[@]}"; do
   printf '%s\0' "$approved_path" >> "$APPROVED_AGENT_LIST"
 done
 ```
