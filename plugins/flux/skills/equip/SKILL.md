@@ -13,6 +13,7 @@ requires:
     - file: shared/review-agents.md
     - file: shared/preflight.md
     - file: shared/fanout-discipline.md
+    - file: shared/codex-compat.md
     - file: shared/hitl.md
     - file: shared/worktree-discipline.md
     - file: scripts/l3-pr.sh
@@ -440,12 +441,16 @@ publicação. O verbo propõe; quem aprova é a pessoa, em dois gates separados.
   classifique essa membership antes de decidir o que exportar; não a redefina por grep, regex ou uma
   cópia parcial do contrato em shell.
 - **Elegibilidade de exportação** é um filtro separado, aplicado somente aos members L3 descobertos:
-  inclua apenas agents cuja intenção seja exclusivamente review/análise read-only e cujas tools não
-  permitam escrita. Agent L3 com intenção mista ou tools com capacidade de escrita continua registrado
-  como member descoberto, mas fica fora da exportação com o motivo específico. Isso inclui candidates
-  de execução como `implementation`, `test-runner`, `backend-dev` e `db-migrations`; estar em `review/`
-  ou ter nome de review não os torna elegíveis. Arquivos sem `name:` são excluídos como inválidos para
-  transformação, com esse motivo.
+  inclua apenas agents cuja intenção seja exclusivamente review/análise read-only e cujo frontmatter
+  declare tools explicitamente, com pelo menos uma ferramenta e todas pertencentes à allowlist fechada
+  `Read`, `Grep` e `Glob`. A documentação do Claude Code confirma que `tools` omitido herda todas as
+  ferramentas disponíveis ao subagente ([Frontmatter reference oficial](https://code.claude.com/docs/en/sub-agents#frontmatter-reference)); por isso, omissão não significa read-only. Qualquer ferramenta de escrita ou execução,
+  ferramenta desconhecida, ferramenta MCP, `mcpServers` declarado, `tools` ausente ou lista sem ferramenta
+  permitida exclui o member com o motivo específico. Agent L3 com intenção mista ou tools fora da
+  allowlist continua registrado como member descoberto, mas fica fora da exportação. Isso inclui
+  candidates de execução como `implementation`, `test-runner`, `backend-dev` e `db-migrations`; estar em
+  `review/` ou ter nome de review não os torna elegíveis. Arquivos sem `name:` são excluídos como
+  inválidos para transformação, com esse motivo.
 - **Só arquivo versionado e sem alteração local** entra: o conteúdo é o commitado no `HEAD` do checkout
   de origem. Arquivo não rastreado ou modificado é excluído com esse motivo, para a PR nunca carregar
   texto que o time de origem não tem.
@@ -456,6 +461,12 @@ publicação. O verbo propõe; quem aprova é a pessoa, em dois gates separados.
   helper valida que cada path existe, é versionado e está limpo, e só transforma essa lista explícita.
   Não há um segundo filtro heurístico no helper. Consequência dita na prévia: referências
   por nome a outros agents **dentro do corpo** continuam com o nome original.
+- **Limitação de symlinks:** o helper não segue links simbólicos para esta proposta. Um `approved_path`
+  da origem com qualquer componente symlink, uma entrada symlink na árvore Git da base em
+  `.claude/agents` (inclusive a própria raiz), ou symlink no checkout do destino em `.claude` ou
+  dentro de `.claude/agents` faz a operação falhar fechado antes de imprimir a prévia. O erro aponta
+  o path; remova ou substitua o link antes de tentar novamente. O helper não resolve nem lê o destino
+  de nenhum desses links.
 - **Arquivos gerados:** apenas agents, em `.claude/agents/<slug-da-origem>-l3/<path relativo na origem>`.
   **Sem README, sem landing, sem índice, sem qualquer outro arquivo.**
 - Origem sem L3 `disponivel`, ou nenhum elegível depois do filtro: dizer isso e **parar**. Não há o que
@@ -478,10 +489,12 @@ O retorno deve ser estruturado e curto (menos de 40 linhas), sem conteúdo de ag
 2. `canonical_l3_members`: paths que satisfazem o contrato compartilhado, sem reduzir a membership
    pelo filtro específico deste fluxo.
 3. `export_eligible_paths`: somente o subconjunto L3 cuja intenção é exclusivamente review/análise
-   read-only e cujas tools não permitem escrita.
+   read-only, que declara `tools` e só usa ferramentas da allowlist `Read`, `Grep`, `Glob`, sem
+   `mcpServers`.
 4. `excluded`: cada agent candidate fora da membership e cada member que não pode ser exportado, com
-   o motivo correspondente; reportar também arquivos não versionados/modificados e `name:` ausente ou
-   inválido, sem listar documentos que não são agents.
+   o motivo correspondente (incluindo `tools` ausente, write/exec, ferramenta desconhecida/MCP ou
+   intenção mista); reportar também arquivos não versionados/modificados e `name:` ausente ou inválido,
+   sem listar documentos que não são agents.
 5. `preview_metadata`: slug e commit de origem, path de cada agent elegível, `name` semântico,
    `name` transformado e path de destino previsto sob `.claude/agents/<slug>-l3/`.
 
@@ -551,9 +564,10 @@ precisa existir e estar no estado confirmado pela pessoa. Imprimir, nesta ordem:
    resumir nem truncar. Marcar a linha de `name:` como a única mudança em relação à origem.
 5. **Efeitos de cada autorização**: o Gate B escreve e commita localmente; o Gate C publica.
 
-Com `--dry`, não abrir Gate A nem resolver ou ler o destino. Imprimir banner e inventário, classificar
-seleção/excluídos pelo contrato canônico de `review-agents.md`, montar a lista temporária NUL-delimited
-dos aprovados e chamar o modo de descoberta sem destino:
+Com `--dry`, não abrir Gate A nem resolver ou ler o destino. Usar o retorno estruturado do Task prévio:
+montar `APPROVED_AGENT_LIST` somente a partir de `export_eligible_paths` desse retorno, sem leitura nem
+classificação na main. Imprimir banner, inventário, seleção e exclusões e chamar o modo de descoberta
+sem destino:
 
 ```bash
 bash "${FLUX_ROOT}/scripts/l3-pr.sh" discover \

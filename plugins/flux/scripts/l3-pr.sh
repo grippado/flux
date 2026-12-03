@@ -374,7 +374,7 @@ rewrite_name() {
 }
 
 load_selected_agents() {
-    local relative file source_entry resolved resolved_rel status name generated output
+    local relative file source_entry status name generated output
     [ -f "$AGENT_LIST" ] || fail "lista de agents aprovados ausente"
     while IFS= read -r -d '' relative; do
         case "$relative" in
@@ -390,31 +390,17 @@ load_selected_agents() {
             [ "${FILE_SOURCE[$selected_index]}" != "$source_entry" ] || fail "path duplicado na lista aprovada: $source_entry"
         done
         file="$SOURCE_ROOT/$relative"
+        assert_no_symlink_in_repo_path "$SOURCE_ROOT" "$relative" "agent aprovado"
         [ -f "$file" ] || fail "agent aprovado não existe: $source_entry"
-        resolved="$(cd -P "$(dirname "$file")" && pwd)/$(basename "$file")"
-        while [ -L "$resolved" ]; do
-            local link_dir link_target
-            link_dir="$(cd -P "$(dirname "$resolved")" && pwd)"
-            link_target="$(readlink "$resolved")"
-            case "$link_target" in
-                /*) resolved="$link_target" ;;
-                *) resolved="$link_dir/$link_target" ;;
-            esac
-        done
-        resolved="$(cd -P "$(dirname "$resolved")" && pwd)/$(basename "$resolved")"
-        case "$resolved" in
-            "$SOURCE_ROOT"/*) resolved_rel="${resolved#"$SOURCE_ROOT"/}" ;;
-            *) fail "agent aprovado aponta para fora do checkout: $source_entry" ;;
-        esac
-        if ! git_at "$SOURCE_ROOT" ls-files --error-unmatch -- "$source_entry" >/dev/null 2>&1 || ! git_at "$SOURCE_ROOT" ls-files --error-unmatch -- "$resolved_rel" >/dev/null 2>&1; then
+        if ! git_at "$SOURCE_ROOT" ls-files --error-unmatch -- "$source_entry" >/dev/null 2>&1; then
             fail "agent aprovado não é versionado: $source_entry"
         fi
-        status="$(git_at "$SOURCE_ROOT" status --porcelain=v1 -- "$source_entry" "$resolved_rel")"
+        status="$(git_at "$SOURCE_ROOT" status --porcelain=v1 -- "$source_entry")"
         if [ -n "$status" ]; then
             fail "agent aprovado tem alteração local: $source_entry"
         fi
         output="$TEMP_ROOT/source-$FILE_COUNT.md"
-        git_at "$SOURCE_ROOT" show "HEAD:$resolved_rel" > "$output"
+        git_at "$SOURCE_ROOT" show "HEAD:$source_entry" > "$output"
         name="$(agent_name "$output")"
         if [ -z "$name" ]; then
             fail "agent aprovado sem name: $source_entry"
@@ -437,30 +423,92 @@ load_source() {
     load_selected_agents
 }
 
-load_target_agents() {
-    local path content name
+assert_no_symlink_in_repo_path() {
+    local root="$1" relative="$2" label="$3" current component
+    local -a components
+    current="$root"
+    IFS='/' read -r -a components <<< "$relative"
+    for component in "${components[@]}"; do
+        current="$current/$component"
+        [ ! -L "$current" ] || fail "$label usa symlink, não suportado para esta proposta: $relative"
+    done
+}
+
+reject_base_agent_symlinks() {
+    local entries_file="$TEMP_ROOT/base-agent-tree.z" entry metadata mode path
+    git_at "$TARGET_ROOT" ls-tree -r -z "$BASE" -- .claude/agents > "$entries_file" || fail "não foi possível inspecionar agents da base"
+    while IFS= read -r -d '' entry; do
+        metadata="${entry%%$'\t'*}"
+        mode="${metadata%% *}"
+        if [ "$mode" = 120000 ]; then
+            path="${entry#*$'\t'}"
+            fail "base contém symlink não suportado em .claude/agents: $path"
+        fi
+    done < "$entries_file"
+}
+
+reject_checkout_agent_symlinks() {
+    local tree_label="$1" repo_root="$2" agent_root="$2/.claude/agents" links_file="$TEMP_ROOT/$1-agent-links.z" path
+    [ ! -L "$repo_root/.claude" ] || fail "$tree_label contém symlink não suportado no diretório .claude"
+    [ ! -L "$agent_root" ] || fail "$tree_label contém symlink não suportado em .claude/agents"
+    [ -d "$agent_root" ] || return 0
+    if ! find "$agent_root" -type l -print0 > "$links_file"; then
+        fail "não foi possível inspecionar symlinks de $tree_label em .claude/agents"
+    fi
     while IFS= read -r -d '' path; do
-        case "$path" in
-            *.md)
-                content="$TEMP_ROOT/target-agent-$TARGET_AGENT_COUNT.md"
-                git_at "$TARGET_ROOT" show "$BASE:$path" > "$content"
-                name="$(agent_name "$content")"
-                if [ -n "$name" ]; then
-                    TARGET_AGENT_NAMES[TARGET_AGENT_COUNT]="$name"
-                    TARGET_AGENT_COUNT=$((TARGET_AGENT_COUNT + 1))
-                fi
-                ;;
-        esac
-    done < <(git_at "$TARGET_ROOT" ls-tree -rz --name-only "$BASE" -- .claude/agents)
-    if [ -d "$TARGET_ROOT/.claude/agents" ]; then
-        while IFS= read -r -d '' path; do
-            name="$(agent_name "$path")"
-            if [ -n "$name" ]; then
+        fail "$tree_label contém symlink não suportado em .claude/agents: ${path#"$repo_root"/}"
+    done < "$links_file"
+}
+
+collect_agent_names() {
+    local tree_label="$1" paths_file="$2" content path name
+    local index=0
+    while IFS= read -r -d '' path; do
+        content="$TEMP_ROOT/$tree_label-agent-$index.md"
+        if [ "$tree_label" = base ]; then
+            git_at "$TARGET_ROOT" show "$BASE:$path" > "$content" || fail "não foi possível ler agent da base: $path"
+        else
+            cat "$TARGET_ROOT/$path" > "$content" || fail "não foi possível ler agent do checkout: $path"
+        fi
+        name="$(agent_name "$content")"
+        if [ -n "$name" ]; then
+            if [ "$tree_label" = base ]; then
+                TARGET_AGENT_NAMES[TARGET_AGENT_COUNT]="$name"
+                TARGET_AGENT_COUNT=$((TARGET_AGENT_COUNT + 1))
+            else
                 CHECKOUT_AGENT_NAMES[CHECKOUT_AGENT_COUNT]="$name"
                 CHECKOUT_AGENT_COUNT=$((CHECKOUT_AGENT_COUNT + 1))
             fi
-        done < <(find "$TARGET_ROOT/.claude/agents" -maxdepth 4 -type f -name '*.md' -print0 2>/dev/null)
+        fi
+        index=$((index + 1))
+    done < "$paths_file"
+}
+
+load_target_agents() {
+    local base_paths="$TEMP_ROOT/base-agent-paths.z" checkout_paths="$TEMP_ROOT/checkout-agent-paths.z" agent_root="$TARGET_ROOT/.claude/agents" path
+    reject_base_agent_symlinks
+    git_at "$TARGET_ROOT" ls-tree -r -z --name-only "$BASE" -- .claude/agents > "$base_paths" || fail "não foi possível enumerar agents da base"
+    : > "$TEMP_ROOT/base-agent-md-paths.z"
+    while IFS= read -r -d '' path; do
+        case "$path" in .claude/agents/*.md) ;; *) continue ;; esac
+        printf '%s\0' "$path" >> "$TEMP_ROOT/base-agent-md-paths.z"
+    done < "$base_paths"
+    reject_checkout_agent_symlinks checkout "$TARGET_ROOT"
+    if [ -d "$agent_root" ]; then
+        if ! find "$agent_root" -maxdepth 4 -type f -name '*.md' -print0 > "$checkout_paths"; then
+            fail "não foi possível enumerar agents do checkout"
+        fi
+        # Convert absolute paths to the repository-relative form consumed by git/cat.
+        local rel_paths="$TEMP_ROOT/checkout-agent-relative-paths.z" absolute_path
+        while IFS= read -r -d '' absolute_path; do
+            printf '%s\0' "${absolute_path#"$TARGET_ROOT"/}" >> "$rel_paths"
+        done < "$checkout_paths"
+        checkout_paths="$rel_paths"
+    else
+        : > "$checkout_paths"
     fi
+    collect_agent_names base "$TEMP_ROOT/base-agent-md-paths.z"
+    collect_agent_names checkout "$checkout_paths"
 }
 
 path_exists_in_base() {

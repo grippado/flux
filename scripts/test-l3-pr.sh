@@ -5,6 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 L3_PR="$ROOT/plugins/flux/scripts/l3-pr.sh"
 SKILL="$ROOT/plugins/flux/skills/equip/SKILL.md"
 PREFLIGHT="$ROOT/plugins/flux/shared/preflight.md"
+HELPER="$(cat "$L3_PR")"
 TMP="$(mktemp -d)"
 PASS=0
 TOTAL=0
@@ -100,6 +101,8 @@ expect_has 'Step 1 delegates L3 discovery and content classification in --l3-pr'
 expect_has 'equip --l3-pr does not read or classify agents inline' 'A main não lê nem classifica conteúdo de agents inline' "$STEP1"
 expect_has 'equip --l3-pr --dry uses source-only discovery' 'scripts/l3-pr.sh" discover' "$STEP4E"
 expect_has 'equip --l3-pr --dry avoids target, conflicts and diff' 'Não há destino, base, conflitos nem diff' "$STEP4E"
+expect_has 'equip dry builds the approved list from the prior Task result' 'somente a partir de' "$STEP4E"
+expect_has 'equip dry does not classify agents inline' 'classificação na main' "$STEP4E"
 expect_has 'equip delegates the pre-gate source selection read-only' 'de exploração read-only' "$STEP4E"
 expect_has 'equip uses the Codex native delegation adapter' 'shared/codex-compat.md' "$STEP4E"
 expect_has 'selection task follows canonical review-agents discovery' 'review-agents.md` passo 1b' "$STEP4E"
@@ -112,6 +115,17 @@ expect_has 'helper receives only the approved export selection' 'Somente essa se
 expect_has 'equip preserves canonical L3 membership before export filtering' 'um candidate pertence a L3 se satisfaz qualquer critério compartilhado' "$STEP4E"
 expect_has 'equip applies a separate read-only export eligibility filter' 'somente o subconjunto L3 cuja intenção' "$STEP4E"
 expect_has 'equip records why canonical L3 members are excluded from export' 'o motivo correspondente' "$STEP4E"
+expect_has 'equip requires a declared tools allowlist for export' 'declare tools explicitamente' "$STEP4E"
+expect_has 'equip export tool allowlist is closed to Read Grep and Glob' 'Read, Grep e Glob' "$(printf '%s\n' "$STEP4E" | tr -d '`')"
+expect_has 'equip excludes missing tools as unsafe by default' 'omissão não significa read-only' "$STEP4E"
+expect_has 'equip excludes unknown and MCP tools' 'ferramenta desconhecida, ferramenta MCP' "$STEP4E"
+expect_has 'equip documents fail-closed symlink limitation' 'o helper não segue links simbólicos para esta proposta' "$STEP4E"
+expect_has 'helper checks base tree symlink modes without snapshotting' "ls-tree -r -z \"\$BASE\" -- .claude/agents" "$HELPER"
+expect_has 'helper rejects Git symlink mode 120000' "[ \"\$mode\" = 120000 ]" "$HELPER"
+expect_has 'helper scans checkout links without following them' "find \"\$agent_root\" -type l -print0" "$HELPER"
+expect_has 'helper rejects symlink components in approved source paths' "assert_no_symlink_in_repo_path \"\$SOURCE_ROOT\" \"\$relative\" \"agent aprovado\"" "$HELPER"
+expect_not_has 'helper does not snapshot or extract target base' "git_at \"\$TARGET_ROOT\" archive" "$HELPER"
+expect_has 'equip hard-requires the Codex compatibility contract' 'file: shared/codex-compat.md' "$(sed -n '/^  hard:/,/^  soft:/p' "$SKILL")"
 expect_has 'shared preflight defines missing local target checkout degradation' 'destino sem checkout local' "$(cat "$PREFLIGHT")"
 expect_has 'shared preflight distinguishes missing gh executable' 'gh ausente' "$(cat "$PREFLIGHT")"
 expect_has 'shared preflight distinguishes GitHub authentication failure' 'gh nao autenticado' "$(cat "$PREFLIGHT")"
@@ -128,6 +142,7 @@ init_repo "$TARGET"
 write_agent "$SOURCE" '.claude/agents/review/architecture.md' 'architecture-review' 'Read, Grep' 'Read-only code review.' 'Architecture finding.'
 write_agent "$SOURCE" '.claude/agents/repo-owner.md' 'repo-owner' 'Read, Grep' 'Read-only review orchestrator that dispatches review agents.' 'Owner body.'
 write_agent "$SOURCE" '.claude/agents/analysis.md' 'code-inspector' none 'Read-only analysis of code changes.' 'Analysis body.'
+write_agent "$SOURCE" '.claude/agents/review/unknown-tools.md' 'unknown-tool-reviewer' 'Read, Grep, mcp__docs__search' 'Read-only code review.' 'Unknown tool body.'
 write_agent "$SOURCE" '.claude/agents/review/review-implementer.md' 'review-implementer' 'Read, Grep' 'Reviews code and implements requested fixes.' 'Mixed-intent body.'
 write_agent "$SOURCE" '.claude/agents/implementation.md' 'implementation' 'Read, Write' 'Implement code changes.' 'Execution body.'
 write_agent "$SOURCE" '.claude/agents/test-runner.md' 'test-runner' 'Read, Write' 'Run tests and edit fixtures.' 'Execution body.'
@@ -138,7 +153,7 @@ git -C "$SOURCE" add .claude/agents/review .claude/agents/repo-owner.md .claude/
 git -C "$SOURCE" commit -q -m 'source fixture'
 git -C "$TARGET" commit --allow-empty -q -m 'target fixture'
 SELECTED_SOURCE="$TMP/source-selected.z"
-write_agent_list "$SELECTED_SOURCE" '.claude/agents/review/architecture.md' '.claude/agents/repo-owner.md' '.claude/agents/analysis.md'
+write_agent_list "$SELECTED_SOURCE" '.claude/agents/review/architecture.md' '.claude/agents/repo-owner.md'
 
 DISCOVERY="$(bash "$L3_PR" discover --source-repo "$SOURCE" --source-slug origin --agent-list "$SELECTED_SOURCE")"
 expect_has 'discovery only transforms the approved review agent paths' '.claude/agents/review/architecture.md -> .claude/agents/origin-l3/review/architecture.md' "$DISCOVERY"
@@ -152,7 +167,8 @@ expect_not_has 'discovery does not create a plan hash' 'Plan hash:' "$DISCOVERY"
 SELECT_PREVIEW="$(bash "$L3_PR" preview --source-repo "$SOURCE" --source-slug origin --agent-list "$SELECTED_SOURCE" --target-checkout "$TARGET" --target-repo example/target --base main --branch feat/l3-agents-origin)"
 expect_has 'review path selected' '.claude/agents/review/architecture.md -> .claude/agents/origin-l3/review/architecture.md' "$SELECT_PREVIEW"
 expect_has 'repo-owner review agent selected' '.claude/agents/repo-owner.md -> .claude/agents/origin-l3/repo-owner.md' "$SELECT_PREVIEW"
-expect_has 'read-only analysis selected' '.claude/agents/analysis.md -> .claude/agents/origin-l3/analysis.md' "$SELECT_PREVIEW"
+expect_not_has 'analysis agent without a tools allowlist is not approved' '.claude/agents/analysis.md ->' "$SELECT_PREVIEW"
+expect_not_has 'agent with an unknown MCP tool is not approved' 'unknown-tools.md ->' "$SELECT_PREVIEW"
 expect_not_has 'execution agent is absent from approved transformation paths' 'implementation.md ->' "$SELECT_PREVIEW"
 expect_not_has 'test runner is absent from approved transformation paths' 'test-runner.md ->' "$SELECT_PREVIEW"
 expect_not_has 'write-capable reviewer is absent from approved transformation paths' 'review/unsafe.md ->' "$SELECT_PREVIEW"
@@ -230,6 +246,18 @@ EOF
 commit_repo "$SOURCE2" 'source fixture'
 SELECTED_SOURCE2="$TMP/source2-selected.z"
 write_agent_list "$SELECTED_SOURCE2" '.claude/agents/review/existing.md' '.claude/agents/review/new.md' '.claude/agents/review/valid.md' '.claude/agents/repo-owner.md' '.claude/agents/review/single-quoted.md' '.claude/agents/review/double-quoted.md' '.claude/agents/review/commented-name.md'
+
+SOURCE_SYMLINK="$TMP/source-symlink"
+init_repo "$SOURCE_SYMLINK"
+write_agent "$SOURCE_SYMLINK" '.claude/agents/review/real.md' 'real-reviewer' 'Read, Grep' 'Read-only code review.' 'Regular source target.'
+ln -s real.md "$SOURCE_SYMLINK/.claude/agents/review/approved-link.md"
+commit_repo "$SOURCE_SYMLINK" 'source symlink fixture'
+SOURCE_SYMLINK_LIST="$TMP/source-symlink-list.z"
+write_agent_list "$SOURCE_SYMLINK_LIST" '.claude/agents/review/approved-link.md'
+expect_failure 'approved source agent symlink is rejected before discovery output' bash "$L3_PR" discover --source-repo "$SOURCE_SYMLINK" --source-slug origin --agent-list "$SOURCE_SYMLINK_LIST"
+expect_has 'approved source symlink path is reported' 'agent aprovado usa symlink, não suportado para esta proposta: .claude/agents/review/approved-link.md' "$(cat "$TMP/expected-failure.out")"
+expect_not_has 'approved source symlink emits no paths' 'Paths:' "$(cat "$TMP/expected-failure.out")"
+
 write_agent "$TARGET2" '.claude/agents/origin-l3/review/existing.md' 'other-agent' 'Read, Grep' 'Read-only code review.' 'Existing path must remain unchanged.'
 write_agent "$TARGET2" '.claude/agents/elsewhere.md' 'origin-new-reviewer' 'Read, Grep' 'Read-only code review.' 'Existing name must remain unchanged.'
 commit_repo "$TARGET2" 'target fixture'
@@ -502,18 +530,61 @@ write_agent "$TARGET3" '.claude/agents/local-only.md' 'origin-valid-reviewer' 'R
 UNTRACKED_PREVIEW="$(bash "$L3_PR" preview --source-repo "$SOURCE2" --source-slug origin --agent-list "$SELECTED_SOURCE2" --target-checkout "$TARGET3" --target-repo example/target --base main --branch feat/l3-agents-untracked)"
 expect_has 'preview treats untracked target names as conflicts' 'name: já existe na árvore local do destino' "$UNTRACKED_PREVIEW"
 expect_not_has 'untracked target conflict is absent from diff' '+Untracked target agent.' "$UNTRACKED_PREVIEW"
+CHECKOUT_SYMLINK_OUTSIDE="$TMP/checkout-symlink-outside"
+mkdir -p "$CHECKOUT_SYMLINK_OUTSIDE"
+printf '%s\n' 'outside checkout sentinel' > "$CHECKOUT_SYMLINK_OUTSIDE/outside.md"
+ln -s "$CHECKOUT_SYMLINK_OUTSIDE/outside.md" "$TARGET3/.claude/agents/unsafe-checkout-link.md"
+expect_failure 'preview fails closed on checkout symlink escaping the repo' bash "$L3_PR" preview --source-repo "$SOURCE2" --source-slug origin --agent-list "$SELECTED_SOURCE2" --target-checkout "$TARGET3" --target-repo example/target --base main --branch feat/l3-agents-checkout-escape
+expect_has 'checkout symlink escape is explicit' 'checkout contém symlink não suportado em .claude/agents: .claude/agents/unsafe-checkout-link.md' "$(cat "$TMP/expected-failure.out")"
+expect_not_has 'checkout symlink escape emits no target preview' 'Target:' "$(cat "$TMP/expected-failure.out")"
+expect_not_has 'checkout symlink escape emits no diff' 'Full diff:' "$(cat "$TMP/expected-failure.out")"
+rm "$TARGET3/.claude/agents/unsafe-checkout-link.md"
 
-TARGET4="$TMP/target4"
-SYMLINK_OUTSIDE="$TMP/static-symlink-outside"
-init_repo "$TARGET4"
-mkdir -p "$TARGET4/.claude/agents" "$SYMLINK_OUTSIDE"
-printf '%s\n' 'outside sentinel' > "$SYMLINK_OUTSIDE/sentinel.txt"
-ln -s "$SYMLINK_OUTSIDE" "$TARGET4/.claude/agents/origin-l3"
-commit_repo "$TARGET4" 'target with symlink ancestor'
-SYMLINK_PREVIEW="$(bash "$L3_PR" preview --source-repo "$SOURCE2" --source-slug origin --agent-list "$SELECTED_SOURCE2" --target-checkout "$TARGET4" --target-repo example/target --base main --branch feat/l3-agents-symlink)"
-expect_has 'preview reports a symlink ancestor before Gate B' 'path inseguro: symlink no componente origin-l3' "$SYMLINK_PREVIEW"
-expect_not_has 'symlink-conflicted content is absent from the diff' '+Complete second body line.' "$SYMLINK_PREVIEW"
-expect_true 'preview never writes through the symlink ancestor' grep -qF 'outside sentinel' "$SYMLINK_OUTSIDE/sentinel.txt"
+assert_symlink_preview_rejected() {
+    local label="$1" target="$2" branch="$3" expected="$4"
+    expect_failure "$label" bash "$L3_PR" preview --source-repo "$SOURCE2" --source-slug origin --agent-list "$SELECTED_SOURCE2" --target-checkout "$target" --target-repo example/target --base main --branch "$branch"
+    expect_has "$label identifies the symlink path" "$expected" "$(cat "$TMP/expected-failure.out")"
+    expect_not_has "$label emits no target preview" 'Target:' "$(cat "$TMP/expected-failure.out")"
+    expect_not_has "$label emits no diff" 'Full diff:' "$(cat "$TMP/expected-failure.out")"
+}
+
+TARGET_BASE_FILE_SYMLINK="$TMP/target-base-file-symlink"
+init_repo "$TARGET_BASE_FILE_SYMLINK"
+mkdir -p "$TARGET_BASE_FILE_SYMLINK/.claude/agents"
+printf '%s\n' 'regular base file' > "$TARGET_BASE_FILE_SYMLINK/.claude/agents/real.md"
+ln -s real.md "$TARGET_BASE_FILE_SYMLINK/.claude/agents/linked.md"
+commit_repo "$TARGET_BASE_FILE_SYMLINK" 'target base file symlink fixture'
+assert_symlink_preview_rejected 'base symlinked file blocks preview' "$TARGET_BASE_FILE_SYMLINK" feat/base-file-symlink 'base contém symlink não suportado em .claude/agents: .claude/agents/linked.md'
+
+TARGET_BASE_DIR_SYMLINK="$TMP/target-base-dir-symlink"
+init_repo "$TARGET_BASE_DIR_SYMLINK"
+mkdir -p "$TARGET_BASE_DIR_SYMLINK/.claude/agents/real-dir"
+printf '%s\n' 'regular nested base file' > "$TARGET_BASE_DIR_SYMLINK/.claude/agents/real-dir/agent.md"
+ln -s real-dir "$TARGET_BASE_DIR_SYMLINK/.claude/agents/linked-dir"
+commit_repo "$TARGET_BASE_DIR_SYMLINK" 'target base directory symlink fixture'
+assert_symlink_preview_rejected 'base symlinked directory blocks preview' "$TARGET_BASE_DIR_SYMLINK" feat/base-dir-symlink 'base contém symlink não suportado em .claude/agents: .claude/agents/linked-dir'
+
+TARGET_BASE_ROOT_SYMLINK="$TMP/target-base-root-symlink"
+init_repo "$TARGET_BASE_ROOT_SYMLINK"
+mkdir -p "$TARGET_BASE_ROOT_SYMLINK/.claude" "$TARGET_BASE_ROOT_SYMLINK/agent-store"
+printf '%s\n' 'root link target' > "$TARGET_BASE_ROOT_SYMLINK/agent-store/agent.md"
+ln -s ../agent-store "$TARGET_BASE_ROOT_SYMLINK/.claude/agents"
+commit_repo "$TARGET_BASE_ROOT_SYMLINK" 'target base root symlink fixture'
+assert_symlink_preview_rejected 'base agents root symlink blocks preview' "$TARGET_BASE_ROOT_SYMLINK" feat/base-root-symlink 'base contém symlink não suportado em .claude/agents: .claude/agents'
+
+TARGET_CHECKOUT_FILE_SYMLINK="$TMP/target-checkout-file-symlink"
+init_repo "$TARGET_CHECKOUT_FILE_SYMLINK"
+write_agent "$TARGET_CHECKOUT_FILE_SYMLINK" '.claude/agents/real.md' 'real-reviewer' 'Read, Grep' 'Read-only code review.' 'Regular checkout target.'
+commit_repo "$TARGET_CHECKOUT_FILE_SYMLINK" 'target checkout file symlink base'
+ln -s real.md "$TARGET_CHECKOUT_FILE_SYMLINK/.claude/agents/linked.md"
+assert_symlink_preview_rejected 'checkout symlinked file blocks preview' "$TARGET_CHECKOUT_FILE_SYMLINK" feat/checkout-file-symlink 'checkout contém symlink não suportado em .claude/agents: .claude/agents/linked.md'
+
+TARGET_CHECKOUT_DIR_SYMLINK="$TMP/target-checkout-dir-symlink"
+init_repo "$TARGET_CHECKOUT_DIR_SYMLINK"
+write_agent "$TARGET_CHECKOUT_DIR_SYMLINK" '.claude/agents/real-dir/agent.md' 'real-reviewer' 'Read, Grep' 'Read-only code review.' 'Regular checkout directory target.'
+commit_repo "$TARGET_CHECKOUT_DIR_SYMLINK" 'target checkout directory symlink base'
+ln -s real-dir "$TARGET_CHECKOUT_DIR_SYMLINK/.claude/agents/linked-dir"
+assert_symlink_preview_rejected 'checkout symlinked directory blocks preview' "$TARGET_CHECKOUT_DIR_SYMLINK" feat/checkout-dir-symlink 'checkout contém symlink não suportado em .claude/agents: .claude/agents/linked-dir'
 
 if [ "$PASS" -ne "$TOTAL" ]; then
     echo "test-l3-pr: $PASS/$TOTAL" >&2
