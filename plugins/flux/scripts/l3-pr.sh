@@ -84,6 +84,8 @@ PROPOSED_COUNT=0
 CONFLICT_COUNT=0
 TARGET_AGENT_COUNT=0
 CHECKOUT_AGENT_COUNT=0
+PATH_SAFETY_REASON=
+CANONICAL_PATH=
 
 git_at() {
     local repo="$1"
@@ -224,12 +226,111 @@ load_target_agents() {
                 CHECKOUT_AGENT_NAMES[CHECKOUT_AGENT_COUNT]="$name"
                 CHECKOUT_AGENT_COUNT=$((CHECKOUT_AGENT_COUNT + 1))
             fi
-        done < <(find -L "$TARGET_ROOT/.claude/agents" -maxdepth 4 -type f -name '*.md' -print0 2>/dev/null)
+        done < <(find "$TARGET_ROOT/.claude/agents" -maxdepth 4 -type f -name '*.md' -print0 2>/dev/null)
     fi
 }
 
 path_exists_in_base() {
     git_at "$TARGET_ROOT" cat-file -e "$BASE:$1" 2>/dev/null
+}
+
+validate_destination_path() {
+    local root="$1" relative="$2" root_real current component resolved index last
+    local -a components
+    PATH_SAFETY_REASON=
+    CANONICAL_PATH=
+    case "$relative" in
+        ''|/*|.|./*|../*|*/.|*/./*|*/..|*/../*|*//* )
+            PATH_SAFETY_REASON='path relativo inválido'
+            return 1
+            ;;
+    esac
+    root_real="$(cd -P -- "$root" 2>/dev/null && pwd -P)" || {
+        PATH_SAFETY_REASON='raiz aprovada não pode ser resolvida'
+        return 1
+    }
+    current="$root_real"
+    IFS='/' read -r -a components <<< "$relative"
+    last=$((${#components[@]} - 1))
+    for index in "${!components[@]}"; do
+        component="${components[$index]}"
+        if [ -z "$component" ] || [ "$component" = . ] || [ "$component" = .. ]; then
+            PATH_SAFETY_REASON='path relativo inválido'
+            return 1
+        fi
+        current="$current/$component"
+        if [ -L "$current" ]; then
+            PATH_SAFETY_REASON="symlink no componente $component"
+            return 1
+        fi
+        if [ -e "$current" ]; then
+            if [ "$index" -lt "$last" ] && [ ! -d "$current" ]; then
+                PATH_SAFETY_REASON="componente ancestral não é diretório: $component"
+                return 1
+            fi
+            if [ -d "$current" ]; then
+                resolved="$(cd -P -- "$current" 2>/dev/null && pwd -P)" || {
+                    PATH_SAFETY_REASON="componente não pode ser resolvido: $component"
+                    return 1
+                }
+                case "$resolved/" in
+                    "$root_real/"*) ;;
+                    *)
+                        PATH_SAFETY_REASON="componente resolvido fora da raiz aprovada: $component"
+                        return 1
+                        ;;
+                esac
+                current="$resolved"
+            fi
+        fi
+        case "$current" in
+            "$root_real"/*) ;;
+            *)
+                PATH_SAFETY_REASON='destino resolvido fora da raiz aprovada'
+                return 1
+                ;;
+        esac
+    done
+    CANONICAL_PATH="$current"
+}
+
+create_safe_directories() {
+    local root="$1" relative="$2" root_real current component resolved
+    local -a components
+    validate_destination_path "$root" "$relative" || return 1
+    root_real="$(cd -P -- "$root" && pwd -P)" || return 1
+    current="$root_real"
+    IFS='/' read -r -a components <<< "$relative"
+    for component in "${components[@]}"; do
+        current="$current/$component"
+        if [ -L "$current" ]; then
+            PATH_SAFETY_REASON="symlink no componente $component"
+            return 1
+        fi
+        if [ -e "$current" ]; then
+            if [ ! -d "$current" ]; then
+                PATH_SAFETY_REASON="componente ancestral não é diretório: $component"
+                return 1
+            fi
+        else
+            mkdir "$current" || {
+                PATH_SAFETY_REASON="não foi possível criar o diretório: $component"
+                return 1
+            }
+        fi
+        resolved="$(cd -P -- "$current" 2>/dev/null && pwd -P)" || {
+            PATH_SAFETY_REASON="componente não pode ser resolvido: $component"
+            return 1
+        }
+        case "$resolved/" in
+            "$root_real/"*) current="$resolved" ;;
+            *)
+                PATH_SAFETY_REASON="componente resolvido fora da raiz aprovada: $component"
+                return 1
+                ;;
+        esac
+    done
+    CANONICAL_PATH="$current"
 }
 
 name_exists_in_base() {
@@ -253,7 +354,9 @@ build_conflicts() {
     load_target_agents
     for ((index = 0; index < FILE_COUNT; index++)); do
         reason=
-        if path_exists_in_base "${FILE_DEST[$index]}"; then
+        if ! validate_destination_path "$TARGET_ROOT" "${FILE_DEST[$index]}"; then
+            reason="path inseguro: $PATH_SAFETY_REASON"
+        elif path_exists_in_base "${FILE_DEST[$index]}"; then
             reason='path já existe na base'
         elif [ -e "$TARGET_ROOT/${FILE_DEST[$index]}" ] || [ -L "$TARGET_ROOT/${FILE_DEST[$index]}" ]; then
             reason='path já existe na árvore local do destino'
@@ -374,6 +477,7 @@ ensure_worktrees_excluded() {
 
 apply_files() {
     local index destination worktree="$TARGET_ROOT/.worktrees/$BRANCH"
+    local worktree_relative=".worktrees/$BRANCH" worktree_parent expected_worktree actual_worktree parent_relative
     [ "$AUTHORIZED" = yes ] || { echo 'cancelled; no branch, worktree, file or remote action created'; return 0; }
     [ -n "$PLAN_HASH" ] || fail "--plan-hash é obrigatório"
     if [ "$PLAN_HASH" != "$EXPECTED_PLAN_HASH" ]; then
@@ -382,17 +486,61 @@ apply_files() {
     fi
     [ "$PROPOSED_COUNT" -gt 0 ] || fail "nenhum agent sem conflito na prévia"
     [ -z "$(branch_conflicts)" ] || fail "a branch ou o path da worktree já existe"
+    validate_destination_path "$TARGET_ROOT" "$worktree_relative" || fail "path da worktree inseguro: $PATH_SAFETY_REASON"
+    [ ! -e "$CANONICAL_PATH" ] && [ ! -L "$CANONICAL_PATH" ] || fail "path da worktree já existe"
+    worktree_parent="${worktree_relative%/*}"
+    create_safe_directories "$TARGET_ROOT" "$worktree_parent" || fail "não foi possível preparar a worktree com segurança: $PATH_SAFETY_REASON"
     ensure_worktrees_excluded
+    validate_destination_path "$TARGET_ROOT" "$worktree_relative" || fail "path da worktree inseguro antes da criação: $PATH_SAFETY_REASON"
+    [ ! -e "$CANONICAL_PATH" ] && [ ! -L "$CANONICAL_PATH" ] || fail "path da worktree já existe"
+    expected_worktree="$CANONICAL_PATH"
     git_at "$TARGET_ROOT" worktree add -b "$BRANCH" "$worktree" "$BASE" >/dev/null 2>&1
+    if ! validate_destination_path "$TARGET_ROOT" "$worktree_relative"; then
+        git_at "$TARGET_ROOT" worktree remove --force "$worktree" >/dev/null 2>&1 || true
+        git_at "$TARGET_ROOT" branch -D "$BRANCH" >/dev/null 2>&1 || true
+        fail "path da worktree inseguro após criação: $PATH_SAFETY_REASON"
+    fi
+    actual_worktree="$(cd -P -- "$worktree" 2>/dev/null && pwd -P)" || actual_worktree=
+    if [ "$actual_worktree" != "$expected_worktree" ]; then
+        git_at "$TARGET_ROOT" worktree remove --force "$worktree" >/dev/null 2>&1 || true
+        git_at "$TARGET_ROOT" branch -D "$BRANCH" >/dev/null 2>&1 || true
+        fail 'worktree resolvida fora do path aprovado; branch local removida'
+    fi
     for ((index = 0; index < PROPOSED_COUNT; index++)); do
-        destination="$worktree/${PROPOSED_DEST[$index]}"
-        if [ -e "$destination" ]; then
+        if ! validate_destination_path "$worktree" "${PROPOSED_DEST[$index]}"; then
+            git_at "$TARGET_ROOT" worktree remove --force "$worktree" >/dev/null 2>&1 || true
+            git_at "$TARGET_ROOT" branch -D "$BRANCH" >/dev/null 2>&1 || true
+            fail "destino inseguro após criar a worktree: ${PROPOSED_DEST[$index]} ($PATH_SAFETY_REASON)"
+        fi
+        if [ -e "$CANONICAL_PATH" ] || [ -L "$CANONICAL_PATH" ]; then
             git_at "$TARGET_ROOT" worktree remove --force "$worktree" >/dev/null 2>&1 || true
             git_at "$TARGET_ROOT" branch -D "$BRANCH" >/dev/null 2>&1 || true
             fail "path surgiu após a prévia: ${PROPOSED_DEST[$index]}"
         fi
-        mkdir -p "$(dirname "$destination")"
-        cp "${PROPOSED_CONTENT[$index]}" "$destination"
+    done
+    for ((index = 0; index < PROPOSED_COUNT; index++)); do
+        parent_relative="${PROPOSED_DEST[$index]%/*}"
+        if ! create_safe_directories "$worktree" "$parent_relative"; then
+            git_at "$TARGET_ROOT" worktree remove --force "$worktree" >/dev/null 2>&1 || true
+            git_at "$TARGET_ROOT" branch -D "$BRANCH" >/dev/null 2>&1 || true
+            fail "diretório de destino inseguro antes da escrita: ${PROPOSED_DEST[$index]} ($PATH_SAFETY_REASON)"
+        fi
+        if ! validate_destination_path "$worktree" "${PROPOSED_DEST[$index]}"; then
+            git_at "$TARGET_ROOT" worktree remove --force "$worktree" >/dev/null 2>&1 || true
+            git_at "$TARGET_ROOT" branch -D "$BRANCH" >/dev/null 2>&1 || true
+            fail "destino inseguro imediatamente antes da cópia: ${PROPOSED_DEST[$index]} ($PATH_SAFETY_REASON)"
+        fi
+        destination="$CANONICAL_PATH"
+        if [ -e "$destination" ] || [ -L "$destination" ]; then
+            git_at "$TARGET_ROOT" worktree remove --force "$worktree" >/dev/null 2>&1 || true
+            git_at "$TARGET_ROOT" branch -D "$BRANCH" >/dev/null 2>&1 || true
+            fail "path surgiu após a prévia: ${PROPOSED_DEST[$index]}"
+        fi
+        if ! cp -n "${PROPOSED_CONTENT[$index]}" "$destination" || ! cmp -s "${PROPOSED_CONTENT[$index]}" "$destination"; then
+            git_at "$TARGET_ROOT" worktree remove --force "$worktree" >/dev/null 2>&1 || true
+            git_at "$TARGET_ROOT" branch -D "$BRANCH" >/dev/null 2>&1 || true
+            fail "cópia recusada ou conteúdo divergente: ${PROPOSED_DEST[$index]}"
+        fi
         printf 'written: %s\n' "${PROPOSED_DEST[$index]}"
     done
     printf 'worktree: %s\n' "$worktree"

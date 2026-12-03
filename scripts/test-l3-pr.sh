@@ -3,6 +3,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 L3_PR="$ROOT/plugins/flux/scripts/l3-pr.sh"
+SKILL="$ROOT/plugins/flux/skills/equip/SKILL.md"
+PREFLIGHT="$ROOT/plugins/flux/shared/preflight.md"
 TMP="$(mktemp -d)"
 PASS=0
 TOTAL=0
@@ -83,6 +85,24 @@ expect_failure() {
         ok "$label"
     fi
 }
+
+STEP1="$(sed -n '/^## Step 1 —/,/^## Step 2 —/p' "$SKILL")"
+STEP4E="$(sed -n '/^## Step 4e —/,/^## Step 5 —/p' "$SKILL")"
+L3_ROUTE_LINE="$(printf '%s\n' "$STEP1" | grep -n -F 'inclusive sob' | cut -d: -f1)"
+GENERIC_DRY_LINE="$(printf '%s\n' "$STEP1" | grep -n -F 'plano de equipagem (o que seria escrito' | cut -d: -f1)"
+expect_true 'equip has a specific --l3-pr route' test -n "$L3_ROUTE_LINE"
+expect_true 'equip has a generic --dry route' test -n "$GENERIC_DRY_LINE"
+expect_true 'equip routes --l3-pr before generic --dry return' test "$L3_ROUTE_LINE" -lt "$GENERIC_DRY_LINE"
+expect_has 'equip --l3-pr --dry uses source-only discovery' 'scripts/l3-pr.sh" discover' "$STEP4E"
+expect_has 'equip --l3-pr --dry avoids target, conflicts and diff' 'Não há destino, base, conflitos nem diff' "$STEP4E"
+expect_has 'shared preflight defines missing local target checkout degradation' 'destino sem checkout local' "$(cat "$PREFLIGHT")"
+expect_has 'shared preflight distinguishes missing gh executable' 'gh ausente' "$(cat "$PREFLIGHT")"
+expect_has 'shared preflight distinguishes GitHub authentication failure' 'gh nao autenticado' "$(cat "$PREFLIGHT")"
+expect_has 'shared preflight distinguishes inaccessible GitHub destination' 'destino GitHub inacessivel' "$(cat "$PREFLIGHT")"
+expect_has 'shared preflight distinguishes missing GitHub write permission' 'sem permissao de escrita GitHub' "$(cat "$PREFLIGHT")"
+expect_has 'equip reemits banner after target checkout failure' 'reemitir o banner completo com' "$(cat "$SKILL")"
+expect_has 'equip marks missing target checkout as unresolved' 'destino: nao resolvido' "$(cat "$SKILL")"
+expect_has 'equip reemits banner after GitHub preflight failure' 'reemitir o banner completo preservando os campos resolvidos' "$STEP4E"
 
 SOURCE="$TMP/source"
 TARGET="$TMP/target"
@@ -177,6 +197,33 @@ DUMP_PREVIEW="$(bash "$L3_PR" preview --source-repo "$SOURCE2" --source-slug dum
 expect_has 'existing slug prefix is not duplicated' 'name: dumps-repo-owner' "$DUMP_PREVIEW"
 expect_has 'slug-prefixed path is stable' '.claude/agents/dumps-l3/repo-owner.md' "$DUMP_PREVIEW"
 expect_not_has 'double slug is not generated' 'name: dumps-dumps-repo-owner' "$DUMP_PREVIEW"
+
+ESCAPE_BRANCH='feat/l3-agents-escape-test'
+ESCAPE_PREVIEW="$(bash "$L3_PR" preview --source-repo "$SOURCE2" --source-slug origin --agent-list "$SELECTED_SOURCE2" --target-checkout "$TARGET2" --target-repo example/target --base main --branch "$ESCAPE_BRANCH")"
+ESCAPE_PLAN_HASH="$(printf '%s\n' "$ESCAPE_PREVIEW" | sed -n 's/^Plan hash: //p')"
+ESCAPE_WORKTREE="$TARGET2/.worktrees/$ESCAPE_BRANCH"
+ESCAPE_OUTSIDE="$TMP/outside-worktree"
+ESCAPE_GIT_BIN="$TMP/escape-bin"
+mkdir -p "$ESCAPE_OUTSIDE" "$ESCAPE_GIT_BIN"
+REAL_GIT="$(command -v git)"
+cat > "$ESCAPE_GIT_BIN/git" <<'EOF'
+#!/usr/bin/env bash
+"$L3_REAL_GIT" "$@"
+status=$?
+if [ "$status" -eq 0 ] && [ "${1:-}" = -C ] && [ "${3:-}" = worktree ] && [ "${4:-}" = add ] && [ "${6:-}" = "$L3_ESCAPE_BRANCH" ]; then
+    worktree="${7:-}"
+    rm -rf "$worktree/.claude/agents/origin-l3/review"
+    mkdir -p "$worktree/.claude/agents/origin-l3"
+    ln -s "$L3_ESCAPE_ROOT" "$worktree/.claude/agents/origin-l3/review"
+fi
+exit "$status"
+EOF
+chmod +x "$ESCAPE_GIT_BIN/git"
+expect_failure 'apply rejects a symlink injected into the worktree before writing' env L3_REAL_GIT="$REAL_GIT" L3_ESCAPE_BRANCH="$ESCAPE_BRANCH" L3_ESCAPE_ROOT="$ESCAPE_OUTSIDE" PATH="$ESCAPE_GIT_BIN:$PATH" bash "$L3_PR" apply --source-repo "$SOURCE2" --source-slug origin --agent-list "$SELECTED_SOURCE2" --target-checkout "$TARGET2" --target-repo example/target --base main --branch "$ESCAPE_BRANCH" --plan-hash "$ESCAPE_PLAN_HASH" --authorized yes
+expect_has 'worktree escape is reported as unsafe' 'destino inseguro após criar a worktree' "$(cat "$TMP/expected-failure.out")"
+expect_true 'worktree escape leaves no generated file outside the target' test -z "$(find "$ESCAPE_OUTSIDE" -type f -print -quit)"
+expect_true 'worktree escape cleanup removes the temporary worktree' test ! -e "$ESCAPE_WORKTREE"
+expect_true 'worktree escape cleanup removes the temporary branch' test -z "$(git -C "$TARGET2" branch --list "$ESCAPE_BRANCH")"
 
 BRANCH='feat/l3-agents-origin'
 WORKTREE="$(git -C "$TARGET2" rev-parse --show-toplevel)/.worktrees/$BRANCH"
@@ -334,6 +381,18 @@ write_agent "$TARGET3" '.claude/agents/local-only.md' 'origin-valid-reviewer' 'R
 UNTRACKED_PREVIEW="$(bash "$L3_PR" preview --source-repo "$SOURCE2" --source-slug origin --agent-list "$SELECTED_SOURCE2" --target-checkout "$TARGET3" --target-repo example/target --base main --branch feat/l3-agents-untracked)"
 expect_has 'preview treats untracked target names as conflicts' 'name: já existe na árvore local do destino' "$UNTRACKED_PREVIEW"
 expect_not_has 'untracked target conflict is absent from diff' '+Untracked target agent.' "$UNTRACKED_PREVIEW"
+
+TARGET4="$TMP/target4"
+SYMLINK_OUTSIDE="$TMP/static-symlink-outside"
+init_repo "$TARGET4"
+mkdir -p "$TARGET4/.claude/agents" "$SYMLINK_OUTSIDE"
+printf '%s\n' 'outside sentinel' > "$SYMLINK_OUTSIDE/sentinel.txt"
+ln -s "$SYMLINK_OUTSIDE" "$TARGET4/.claude/agents/origin-l3"
+commit_repo "$TARGET4" 'target with symlink ancestor'
+SYMLINK_PREVIEW="$(bash "$L3_PR" preview --source-repo "$SOURCE2" --source-slug origin --agent-list "$SELECTED_SOURCE2" --target-checkout "$TARGET4" --target-repo example/target --base main --branch feat/l3-agents-symlink)"
+expect_has 'preview reports a symlink ancestor before Gate B' 'path inseguro: symlink no componente origin-l3' "$SYMLINK_PREVIEW"
+expect_not_has 'symlink-conflicted content is absent from the diff' '+Complete second body line.' "$SYMLINK_PREVIEW"
+expect_true 'preview never writes through the symlink ancestor' grep -qF 'outside sentinel' "$SYMLINK_OUTSIDE/sentinel.txt"
 
 if [ "$PASS" -ne "$TOTAL" ]; then
     echo "test-l3-pr: $PASS/$TOTAL" >&2

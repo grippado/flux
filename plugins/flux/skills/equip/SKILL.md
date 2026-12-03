@@ -189,9 +189,13 @@ Três leituras do inventário mudam o que o verbo faz:
   gerada, que complementa em vez de repetir.
 - **Motor `nativo` encerra a metade L0**: não se propõe fallback ao lado de motor nativo.
 
-4. Com `--dry`, imprimir banner + inventário + plano de equipagem (o que seria escrito, onde, com que
-   nome) e **parar**. Nenhum gate abre no `--dry`: uma pergunta feita numa execução que não escreve
-   treina o usuário a responder no automático.
+4. Com `--l3-pr`, inclusive sob `--dry`, o inventário segue diretamente para o **Step 4e**; os Steps
+   2 a 7 não rodam. O modo `--l3-pr --dry` usa a descoberta somente de origem descrita lá e não
+   avalia o destino.
+
+5. Sem `--l3-pr`, com `--dry`, imprimir banner + inventário + plano de equipagem (o que seria escrito,
+   onde, com que nome) e **parar**. Nenhum gate abre no `--dry`: uma pergunta feita numa execução que
+   não escreve treina o usuário a responder no automático.
 
    **O "onde" nem sempre existe ainda.** Quando a cascata de destino
    (`${FLUX_ROOT}/shared/write-destination.md`) não produz valor até o degrau 4 (o caso comum do perfil
@@ -200,8 +204,6 @@ Três leituras do inventário mudam o que o verbo faz:
    GATE. O motor tem a linha equivalente (Step 3.2, ou `nao resolvido` quando nenhum diretório de
    comandos existe). A linha `destino:` do banner segue
    `nao resolvido`.
-
-5. Com `--l3-pr`, o inventário acima (a linha L3 em especial) segue direto para o **Step 4e**; os Steps 2 a 7 não rodam.
 
 ---
 
@@ -472,8 +474,11 @@ O usuário confirma **os três**, e a confirmação nomeia cada um:
 
 1. **Repo de destino** (`owner/name`) e o checkout local dele. Candidatos: repos do workspace que não
    sejam a origem, mais "informar outro". Destino igual à origem é recusado (nada a compartilhar). Sem
-   checkout local do destino, parar e dizer: a escrita acontece numa worktree dele, então este verbo
-   não clona por conta própria.
+   checkout local do destino, reemitir o banner completo com `destino: nao resolvido` e a degradação
+   canônica `destino sem checkout local` (contrato em `${FLUX_ROOT}/shared/preflight.md`, Passo 5),
+   depois parar antes da prévia. Dizer que a escrita acontece numa worktree do destino; este verbo não
+   clona por conta própria. O banner inicial não pode declarar esse estado antes de o destino ser
+   escolhido.
 2. **Base** (`<base>`): a branch default do destino aparece como recomendada, mas a escolha é
    confirmada, nunca implícita. A ref local deve existir e já estar atualizada para o estado que a
    pessoa quer propor; o preview não faz fetch.
@@ -582,6 +587,11 @@ sem substituir a ref e sem tentar abrir PR. Depois, o script chama `gh pr create
 <owner/name> --base <base> --head <branch>`, usando os valores explícitos da prévia. O repo, a base e a
 branch são **os da prévia**, sem recalcular nada a essa altura. Se faltar `gh`, autenticação, acesso ou
 permissão de escrita, parar antes do push, deixar o commit local disponível e imprimir os comandos.
+Para qualquer falha desse preflight, reemitir o banner completo preservando os campos resolvidos e
+acrescentando o token correspondente da tabela canônica `${FLUX_ROOT}/shared/preflight.md`, Passo 5;
+`gh` ausente, falha de autenticação, destino inacessível e permissão de escrita ausente são estados
+distintos. Não tente publicar novamente sem resolver a degradação. O helper continua repetindo as
+verificações imediatamente antes do push para cobrir revogação de acesso entre preflight e publicação.
 Não há fork automático. O
 corpo da PR diz: origem e slug, os arquivos, os excluídos e os conflitos pulados, a transformação
 (`name:` prefixado, corpo intacto), e que a PR foi proposta pelo `flux:equip@{flux_version}`. Título e corpo
