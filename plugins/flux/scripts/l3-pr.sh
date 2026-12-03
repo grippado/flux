@@ -163,7 +163,8 @@ agent_name() {
             return 1
         }
         function parse_plain(value,    i, ch, previous, next_char, lower) {
-            if (value == "" || substr(value, 1, 1) ~ /[!&*{},#|>@`\047\"]/) return 0
+            if (value == "" || substr(value, 1, 1) == "[" || substr(value, 1, 1) == "{" ||
+                substr(value, 1, 1) ~ /[!&*{},#|>@`\047\"]/) return 0
             if (substr(value, 1, 1) ~ /[-?:]/ && substr(value, 2, 1) ~ /[ \t]/) return 0
             for (i = 1; i <= length(value); i++) {
                 ch = substr(value, i, 1)

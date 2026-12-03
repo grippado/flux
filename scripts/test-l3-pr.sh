@@ -186,6 +186,22 @@ tools: Read, Grep
 ---
 Duplicate name keys must never produce a preview.
 EOF
+cat > "$SOURCE2/.claude/agents/review/flow-sequence-name.md" <<'EOF'
+---
+name: [reviewer]
+description: "Flow sequence name fixture."
+tools: Read, Grep
+---
+Flow collections are unsupported as agent identities.
+EOF
+cat > "$SOURCE2/.claude/agents/review/flow-mapping-name.md" <<'EOF'
+---
+name: {id: reviewer}
+description: "Flow mapping name fixture."
+tools: Read, Grep
+---
+Flow collections are unsupported as agent identities.
+EOF
 commit_repo "$SOURCE2" 'source fixture'
 SELECTED_SOURCE2="$TMP/source2-selected.z"
 write_agent_list "$SELECTED_SOURCE2" '.claude/agents/review/existing.md' '.claude/agents/review/new.md' '.claude/agents/review/valid.md' '.claude/agents/repo-owner.md' '.claude/agents/review/single-quoted.md' '.claude/agents/review/double-quoted.md'
@@ -245,6 +261,20 @@ expect_failure 'plain and quoted duplicate name keys are rejected before preview
 expect_has 'duplicate name error is explicit' 'frontmatter contém múltiplas chaves name' "$(cat "$TMP/expected-failure.out")"
 expect_not_has 'duplicate name rejection prints no target preview' 'Target:' "$(cat "$TMP/expected-failure.out")"
 expect_not_has 'duplicate name rejection prints no diff' 'Full diff:' "$(cat "$TMP/expected-failure.out")"
+
+FLOW_SEQUENCE_LIST="$TMP/flow-sequence-name.z"
+write_agent_list "$FLOW_SEQUENCE_LIST" '.claude/agents/review/flow-sequence-name.md'
+expect_failure 'flow sequence name is rejected before preview' bash "$L3_PR" preview --source-repo "$SOURCE2" --source-slug origin --agent-list "$FLOW_SEQUENCE_LIST" --target-checkout "$TARGET2" --target-repo example/target --base main --branch feat/l3-agents-flow-sequence
+expect_has 'flow sequence rejection explains unsupported YAML name' 'scalar YAML de name inválido ou não suportado' "$(cat "$TMP/expected-failure.out")"
+expect_not_has 'flow sequence rejection prints no target' 'Target:' "$(cat "$TMP/expected-failure.out")"
+expect_not_has 'flow sequence rejection prints no diff' 'Full diff:' "$(cat "$TMP/expected-failure.out")"
+
+FLOW_MAPPING_LIST="$TMP/flow-mapping-name.z"
+write_agent_list "$FLOW_MAPPING_LIST" '.claude/agents/review/flow-mapping-name.md'
+expect_failure 'flow mapping name is rejected before preview' bash "$L3_PR" preview --source-repo "$SOURCE2" --source-slug origin --agent-list "$FLOW_MAPPING_LIST" --target-checkout "$TARGET2" --target-repo example/target --base main --branch feat/l3-agents-flow-mapping
+expect_has 'flow mapping rejection explains unsupported YAML name' 'scalar YAML de name inválido ou não suportado' "$(cat "$TMP/expected-failure.out")"
+expect_not_has 'flow mapping rejection prints no target' 'Target:' "$(cat "$TMP/expected-failure.out")"
+expect_not_has 'flow mapping rejection prints no diff' 'Full diff:' "$(cat "$TMP/expected-failure.out")"
 
 DUMP_PREVIEW="$(bash "$L3_PR" preview --source-repo "$SOURCE2" --source-slug dumps --agent-list "$SELECTED_SOURCE2" --target-checkout "$TARGET2" --target-repo example/target --base main --branch feat/l3-agents-dumps)"
 expect_has 'existing slug prefix is not duplicated' 'name: dumps-repo-owner' "$DUMP_PREVIEW"
