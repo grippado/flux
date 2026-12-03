@@ -257,6 +257,76 @@ name_key_prefix() {
     return 1
 }
 
+split_name_scalar() {
+    local line="$1" prefix remainder length scalar_length i character next_character previous_character
+    prefix="$(name_key_prefix "$line")" || return 1
+    remainder="${line:${#prefix}}"
+    while [[ "$remainder" == ' '* || "$remainder" == $'\t'* ]]; do
+        prefix="$prefix${remainder:0:1}"
+        remainder="${remainder:1}"
+    done
+    length=${#remainder}
+    [ "$length" -gt 0 ] || return 1
+
+    case "${remainder:0:1}" in
+        "'")
+            scalar_length=0
+            for ((i = 1; i < length; i++)); do
+                character="${remainder:i:1}"
+                if [ "$character" = "'" ]; then
+                    next_character="${remainder:i+1:1}"
+                    if [ "$next_character" = "'" ]; then
+                        i=$((i + 1))
+                    else
+                        scalar_length=$((i + 1))
+                        break
+                    fi
+                fi
+            done
+            ;;
+        '"')
+            scalar_length=0
+            i=1
+            while [ "$i" -lt "$length" ]; do
+                character="${remainder:i:1}"
+                if [ "$character" = "\\" ]; then
+                    i=$((i + 2))
+                    continue
+                fi
+                if [ "$character" = '"' ]; then
+                    scalar_length=$((i + 1))
+                    break
+                fi
+                i=$((i + 1))
+            done
+            ;;
+        *)
+            scalar_length="$length"
+            for ((i = 0; i < length; i++)); do
+                character="${remainder:i:1}"
+                previous_character=
+                [ "$i" -eq 0 ] || previous_character="${remainder:i-1:1}"
+                if [ "$character" = '#' ] && { [ "$previous_character" = ' ' ] || [ "$previous_character" = $'\t' ]; }; then
+                    scalar_length="$i"
+                    break
+                fi
+            done
+            while [ "$scalar_length" -gt 0 ]; do
+                character="${remainder:scalar_length-1:1}"
+                if [ "$character" = ' ' ] || [ "$character" = $'\t' ]; then
+                    scalar_length=$((scalar_length - 1))
+                else
+                    break
+                fi
+            done
+            ;;
+    esac
+
+    [ "$scalar_length" -gt 0 ] || return 1
+    NAME_PREFIX="$prefix"
+    NAME_SUFFIX="${remainder:scalar_length}"
+}
+
 serialize_agent_name() {
     local value="$1" escaped
     case "$value" in
@@ -269,7 +339,7 @@ serialize_agent_name() {
 }
 
 rewrite_name() {
-    local input="$1" output="$2" name="$3" serialized_name line status newline carriage found_count=0 in_front=false prefix remainder original_name
+    local input="$1" output="$2" name="$3" serialized_name line status newline carriage found_count=0 in_front=false original_name
     original_name="$(agent_name "$input")"
     [ -n "$original_name" ] || fail "agent sem name: no frontmatter"
     serialized_name="$(serialize_agent_name "$name")"
@@ -293,12 +363,8 @@ rewrite_name() {
         elif [ "$in_front" = true ] && prefix="$(name_key_prefix "$line")"; then
             found_count=$((found_count + 1))
             [ "$found_count" -eq 1 ] || fail "frontmatter contém múltiplas chaves name em $input"
-            remainder="${line:${#prefix}}"
-            while [[ "$remainder" == ' '* || "$remainder" == $'\t'* ]]; do
-                prefix="$prefix${remainder:0:1}"
-                remainder="${remainder:1}"
-            done
-            line="$prefix$serialized_name"
+            split_name_scalar "$line" || fail "scalar YAML de name não pode ser preservado em $input"
+            line="$NAME_PREFIX$serialized_name$NAME_SUFFIX"
         fi
         printf '%s%s%s' "$line" "$carriage" "$newline" >> "$output"
         [ "$status" -ne 0 ] && break

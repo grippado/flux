@@ -95,6 +95,9 @@ expect_true 'equip has a generic --dry route' test -n "$GENERIC_DRY_LINE"
 expect_true 'equip routes --l3-pr before generic --dry return' test "$L3_ROUTE_LINE" -lt "$GENERIC_DRY_LINE"
 expect_has 'equip --l3-pr --dry uses source-only discovery' 'scripts/l3-pr.sh" discover' "$STEP4E"
 expect_has 'equip --l3-pr --dry avoids target, conflicts and diff' 'Não há destino, base, conflitos nem diff' "$STEP4E"
+expect_has 'equip preserves canonical L3 membership before export filtering' 'membership L3 completa usando todos os critérios compartilhados' "$STEP4E"
+expect_has 'equip applies a separate read-only export eligibility filter' 'subconjunto de review-only,' "$STEP4E"
+expect_has 'equip records why canonical L3 members are excluded from export' 'registrar o motivo (intenção mista, capacidade de' "$STEP4E"
 expect_has 'shared preflight defines missing local target checkout degradation' 'destino sem checkout local' "$(cat "$PREFLIGHT")"
 expect_has 'shared preflight distinguishes missing gh executable' 'gh ausente' "$(cat "$PREFLIGHT")"
 expect_has 'shared preflight distinguishes GitHub authentication failure' 'gh nao autenticado' "$(cat "$PREFLIGHT")"
@@ -146,7 +149,7 @@ SOURCE2="$TMP/source2"
 TARGET2="$TMP/target2"
 init_repo "$SOURCE2"
 init_repo "$TARGET2"
-write_agent "$SOURCE2" '.claude/agents/review/existing.md' 'origin-reviewer' 'Read, Grep' 'Read-only code review.' 'Conflicting path content.'
+write_agent "$SOURCE2" '.claude/agents/review/existing.md' 'existing-reviewer' 'Read, Grep' 'Read-only code review.' 'Conflicting path content.'
 write_agent "$SOURCE2" '.claude/agents/review/new.md' 'new-reviewer' 'Read, Grep' 'Read-only code review.' 'Conflicting name content.'
 write_agent "$SOURCE2" '.claude/agents/review/valid.md' 'valid-reviewer' 'Read, Grep' 'Read-only code review.' 'Complete first body line.
 Complete second body line.'
@@ -167,6 +170,14 @@ description: "Double quoted name fixture."
 tools: Read, Grep
 ---
 Double quoted scalar body.
+EOF
+cat > "$SOURCE2/.claude/agents/review/commented-name.md" <<'EOF'
+---
+name: reviewer # comentário que deve permanecer
+description: "Inline comment preservation fixture."
+tools: Read, Grep
+---
+Plain scalar with an inline YAML comment.
 EOF
 cat > "$SOURCE2/.claude/agents/review/unsupported-escape.md" <<'EOF'
 ---
@@ -204,7 +215,7 @@ Flow collections are unsupported as agent identities.
 EOF
 commit_repo "$SOURCE2" 'source fixture'
 SELECTED_SOURCE2="$TMP/source2-selected.z"
-write_agent_list "$SELECTED_SOURCE2" '.claude/agents/review/existing.md' '.claude/agents/review/new.md' '.claude/agents/review/valid.md' '.claude/agents/repo-owner.md' '.claude/agents/review/single-quoted.md' '.claude/agents/review/double-quoted.md'
+write_agent_list "$SELECTED_SOURCE2" '.claude/agents/review/existing.md' '.claude/agents/review/new.md' '.claude/agents/review/valid.md' '.claude/agents/repo-owner.md' '.claude/agents/review/single-quoted.md' '.claude/agents/review/double-quoted.md' '.claude/agents/review/commented-name.md'
 write_agent "$TARGET2" '.claude/agents/origin-l3/review/existing.md' 'other-agent' 'Read, Grep' 'Read-only code review.' 'Existing path must remain unchanged.'
 write_agent "$TARGET2" '.claude/agents/elsewhere.md' 'origin-new-reviewer' 'Read, Grep' 'Read-only code review.' 'Existing name must remain unchanged.'
 commit_repo "$TARGET2" 'target fixture'
@@ -243,6 +254,7 @@ expect_has 'valid path is proposed' '.claude/agents/review/valid.md -> .claude/a
 expect_has 'single quoted name keeps its YAML semantic value in the preview diff' '+name: origin-architecture-review' "$PREVIEW"
 expect_has 'single quoted name path is proposed' '.claude/agents/review/single-quoted.md -> .claude/agents/origin-l3/review/single-quoted.md' "$PREVIEW"
 expect_has 'double quoted name keeps its YAML semantic value in the preview diff' '+name: origin-double-architecture-review' "$PREVIEW"
+expect_has 'plain scalar inline comment is preserved in the preview diff' '+name: origin-reviewer # comentário que deve permanecer' "$PREVIEW"
 expect_has 'plain scalar names remain supported in the preview diff' '+name: origin-valid-reviewer' "$PREVIEW"
 expect_not_has 'conflicting file is absent from proposed diff' '+Conflicting path content.' "$PREVIEW"
 PLAN_HASH="$(printf '%s\n' "$PREVIEW" | sed -n 's/^Plan hash: //p')"
@@ -322,14 +334,16 @@ APPLY="$(bash "$L3_PR" apply --source-repo "$SOURCE2" --source-slug origin --age
 GENERATED="$WORKTREE/.claude/agents/origin-l3/review/valid.md"
 SINGLE_GENERATED="$WORKTREE/.claude/agents/origin-l3/review/single-quoted.md"
 DOUBLE_GENERATED="$WORKTREE/.claude/agents/origin-l3/review/double-quoted.md"
+COMMENTED_GENERATED="$WORKTREE/.claude/agents/origin-l3/review/commented-name.md"
 expect_has 'approved apply creates the isolated worktree' "worktree: $WORKTREE" "$APPLY"
 expect_true 'new branch starts at the confirmed base' test "$(git -C "$WORKTREE" rev-parse HEAD)" = "$TARGET_HEAD"
 expect_true 'generated body is complete in the worktree' grep -qF 'Complete second body line.' "$GENERATED"
 expect_true 'single quoted name is serialized with the correct semantic value' grep -Fxq 'name: origin-architecture-review' "$SINGLE_GENERATED"
 expect_true 'double quoted name is serialized with the correct semantic value' grep -Fxq 'name: origin-double-architecture-review' "$DOUBLE_GENERATED"
+expect_true 'plain scalar comment suffix is preserved in generated output' grep -Fxq 'name: origin-reviewer # comentário que deve permanecer' "$COMMENTED_GENERATED"
 expect_true 'conflicting target file is preserved' grep -qF 'Existing path must remain unchanged.' "$WORKTREE/.claude/agents/origin-l3/review/existing.md"
 expect_true 'generated files do not enter the target checkout' test ! -e "$TARGET2/.claude/agents/origin-l3/review/valid.md"
-git -C "$WORKTREE" add -- .claude/agents/origin-l3/review/valid.md .claude/agents/origin-l3/review/single-quoted.md .claude/agents/origin-l3/review/double-quoted.md .claude/agents/origin-l3/repo-owner.md
+git -C "$WORKTREE" add -- .claude/agents/origin-l3/review/valid.md .claude/agents/origin-l3/review/single-quoted.md .claude/agents/origin-l3/review/double-quoted.md .claude/agents/origin-l3/review/commented-name.md .claude/agents/origin-l3/repo-owner.md
 git -C "$WORKTREE" commit -q -m 'Add generated L3 review agent'
 PROPOSED_COMMIT="$(git -C "$WORKTREE" rev-parse HEAD)"
 expect_true 'generated commit is based directly on the selected base' test "$(git -C "$WORKTREE" rev-parse HEAD^)" = "$TARGET_HEAD"
@@ -380,6 +394,8 @@ REMOTE_SINGLE_CONTENT="$(git --git-dir="$BARE_TARGET" show "refs/heads/$BRANCH:.
 expect_has 'published single quoted name retains the correct final name' 'name: origin-architecture-review' "$REMOTE_SINGLE_CONTENT"
 REMOTE_DOUBLE_CONTENT="$(git --git-dir="$BARE_TARGET" show "refs/heads/$BRANCH:.claude/agents/origin-l3/review/double-quoted.md")"
 expect_has 'published double quoted name retains the correct final name' 'name: origin-double-architecture-review' "$REMOTE_DOUBLE_CONTENT"
+REMOTE_COMMENTED_CONTENT="$(git --git-dir="$BARE_TARGET" show "refs/heads/$BRANCH:.claude/agents/origin-l3/review/commented-name.md")"
+expect_has 'published plain scalar comment suffix remains intact' 'name: origin-reviewer # comentário que deve permanecer' "$REMOTE_COMMENTED_CONTENT"
 expect_true 'GitHub auth and target access are checked before push and draft creation' test "$(tr '\n' ' ' < "$EVENTS")" = 'auth repo push pr '
 expect_has 'mock PR uses draft mode' 'gh <pr> <create> <--draft>' "$(cat "$CALLS")"
 expect_has 'mock PR uses explicit repo' '<--repo> <example/target>' "$(cat "$CALLS")"

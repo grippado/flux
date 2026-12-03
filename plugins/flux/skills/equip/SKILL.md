@@ -12,6 +12,7 @@ requires:
     - file: shared/slack-directory.md
     - file: shared/review-agents.md
     - file: shared/preflight.md
+    - file: shared/fanout-discipline.md
     - file: shared/hitl.md
     - file: shared/worktree-discipline.md
     - file: scripts/l3-pr.sh
@@ -431,20 +432,26 @@ publicação. O verbo propõe; quem aprova é a pessoa, em dois gates separados.
 
 **Origem e transformação (fechadas, sem invenção de conteúdo):**
 
-- **Origem** é a descoberta L3 de **review** (`${FLUX_ROOT}/shared/review-agents.md`, passo 1b),
-  classificada aqui no passo agentic com o contrato canônico de intenção. Não inferir elegibilidade
-  por grep, regex ou por uma cópia do filtro em shell: caminho/nome de review não torna elegível um
-  agent de intenção mista. Agent de execução (`implementation`, `test-runner`, `backend-dev`,
-  `db-migrations`) e agent com tools de escrita ficam de fora e entram na lista de excluídos com o
-  motivo. Arquivos sem `name:` não são agents e não entram na lista.
+- **Membership L3 canônico** é descoberto segundo a regra completa de `${FLUX_ROOT}/shared/review-agents.md`,
+  passo 1b: um candidate pertence a L3 se satisfaz qualquer critério compartilhado. Preserve e
+  classifique essa membership antes de decidir o que exportar; não a redefina por grep, regex ou uma
+  cópia parcial do contrato em shell.
+- **Elegibilidade de exportação** é um filtro separado, aplicado somente aos members L3 descobertos:
+  inclua apenas agents cuja intenção seja exclusivamente review/análise read-only e cujas tools não
+  permitam escrita. Agent L3 com intenção mista ou tools com capacidade de escrita continua registrado
+  como member descoberto, mas fica fora da exportação com o motivo específico. Isso inclui candidates
+  de execução como `implementation`, `test-runner`, `backend-dev` e `db-migrations`; estar em `review/`
+  ou ter nome de review não os torna elegíveis. Arquivos sem `name:` são excluídos como inválidos para
+  transformação, com esse motivo.
 - **Só arquivo versionado e sem alteração local** entra: o conteúdo é o commitado no `HEAD` do checkout
   de origem. Arquivo não rastreado ou modificado é excluído com esse motivo, para a PR nunca carregar
   texto que o time de origem não tem.
 - **Transformação** é a do Step 4b e nenhuma outra: o `name:` do frontmatter vira `<slug-da-origem>-<name>`
   se ainda não tiver esse prefixo, e **todo o resto do arquivo é preservado byte a byte**. Corpo,
   `description`, `tools` e `model` não são reescritos. O passo agentic passa ao helper somente os paths
-  aprovados pelo filtro canônico; o helper valida que cada path existe, é versionado e está limpo, e
-  só transforma essa lista explícita. Não há um segundo filtro heurístico no helper. Consequência dita na prévia: referências
+  aprovados pelo filtro de elegibilidade de exportação, como subconjunto da membership L3 canônica; o
+  helper valida que cada path existe, é versionado e está limpo, e só transforma essa lista explícita.
+  Não há um segundo filtro heurístico no helper. Consequência dita na prévia: referências
   por nome a outros agents **dentro do corpo** continuam com o nome original.
 - **Arquivos gerados:** apenas agents, em `.claude/agents/<slug-da-origem>-l3/<path relativo na origem>`.
   **Sem README, sem landing, sem índice, sem qualquer outro arquivo.**
@@ -453,12 +460,13 @@ publicação. O verbo propõe; quem aprova é a pessoa, em dois gates separados.
 
 **Seleção antes do Gate A.** Percorrer a origem com o comando canônico de descoberta de
 `${FLUX_ROOT}/shared/review-agents.md`, passo 1b (`find -L ... -maxdepth 4 -type f -name '*.md'`),
-e classificar a intenção lendo cada agent candidato. Registrar os paths elegíveis em
-`APPROVED_L3_PATHS` e cada agent excluído com o motivo. Estrutura e nome são sinais do contrato
-canônico, mas não prevalecem sobre uma intenção mista: agent que mistura review com implementação é
-excluído, mesmo sob `review/`. Não reaplicar a decisão por grep ou regex. Normalizar cada path aprovado
-como `.claude/agents/<path relativo à raiz de agents>` e serializá-los numa lista temporária
-NUL-delimited que só contém essas aprovações. O helper nunca descobre ou reclassifica agents.
+e identificar a membership L3 completa usando todos os critérios compartilhados. Em seguida, classificar
+a intenção e as tools de cada member para a exportação: registrar `L3_MEMBER_PATHS` sem alterar a
+membership canônica, depois registrar em `APPROVED_L3_PATHS` somente o subconjunto de review-only,
+read-only. Para cada member excluído da exportação, registrar o motivo (intenção mista, capacidade de
+escrita, `name:` ausente ou inválido). Não reaplicar a decisão por grep ou regex. Normalizar cada path
+aprovado como `.claude/agents/<path relativo à raiz de agents>` e serializá-los numa lista temporária
+NUL-delimited que só contém as aprovações de exportação. O helper nunca descobre ou reclassifica agents.
 
 ```bash
 APPROVED_AGENT_LIST="$(mktemp "${TMPDIR:-/tmp}/flux-l3-agents.XXXXXX")"
