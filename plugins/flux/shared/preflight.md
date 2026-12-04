@@ -354,6 +354,7 @@ Tipos de requisito:
 | `vault` | `VAULT_ROOT` resolvido e o diretório existe |
 | `index` | o `flux-agents.json` existe e o `generated_by` é compatível. **Só isso**: o teste de frescor por repo é do elo, no momento em que ele sabe quais repos vai usar, e está em `${FLUX_ROOT}/shared/agents-index.md`. **Sempre `soft`, em elo nenhum `hard`** — nem nos que o escrevem, que abortariam na máquina onde são indispensáveis |
 | `mcp: <prefixo>` | as tools daquele prefixo estão disponíveis na sessão |
+| `web` | a sessão tem ferramenta do harness que lê a página de uma URL informada (ferramenta de busca e shell, como `curl`, não contam). **Sempre `soft`**, e só vai a `degradacoes:` quando havia URL a ler, com o token `leitura web ausente` |
 
 **Regra de fronteira:**
 
@@ -504,6 +505,7 @@ que o banner precisa ser.
 | `fallback generico no conflito (<causa>)` | a tentativa de resolução do `flux:iterate` usa o executor genérico por falta de orientação aplicável dos specialists; `<causa>` identifica o caso real. Depois de conhecido o resultado, reemitir o banner completo, preservando as lentes disponíveis e anexando o token a `degradacoes:` | o `flux:iterate`, em runtime, conforme `${FLUX_ROOT}/shared/merge-conflict-gate.md` |
 | `alias sem diretorio` | o pedido ao `flux:reply` não traz permalink do Slack e nomeia pessoa ou canal por nome ("com X", "no Y"), e o manifesto não declara `slack_directory` (ou o arquivo não abre, ou `version` não é a conhecida). Permalink informado **não** gera o token: não havia alias a resolver. Sai sem motivo adicional | o `flux:reply` (`${FLUX_ROOT}/shared/slack-directory.md`, "Degradação") |
 | `rastro de gate so no chat` | o `flux:reply` rodou o caminho rápido do diretório (sem board, sem Timeline) e apresentou GATE: o bloco da `GateSpec` e o resultado da escolha saem só no chat, como pede `${FLUX_ROOT}/shared/hitl.md`, "Registrar antes e depois". Sai sem motivo adicional | o `flux:reply`, no caminho rápido |
+| `leitura web ausente` | o pedido traz URL de web aberta e a leitura não pôde ser feita (sem ferramenta na sessão ou no subagente, sem subagente, falha no despacho ou leitura negada): os links viram lacuna. Pedido sem URL não gera o token | o `flux:prospect` |
 | `sem vault` | o elo grava board, mas `VAULT_ROOT` não está resolvido: o board sai só no chat (ou em `--save <dir>`). Pode levar motivo entre parênteses, ex.: `sem vault (parecer nao persiste)` | todo elo que grava board (`${FLUX_ROOT}/shared/board-template.md`, "Resolver o board") |
 | `sessao nao identificavel` | `LAUNCHER_RUN_ID` e `SESSION_ID` são `null` (Passo 1a-run): a regra de um board por sessão depende do path anunciado no chat. Sai sem motivo adicional | todo elo que grava board |
 
@@ -577,7 +579,7 @@ aqui para que nenhum elo os invente e nenhum elo com direito a eles os omita:
 
 | campo | quem emite | o que declara |
 |-------|-----------|---------------|
-| `holistico:` | todos, **menos** `flux:build`, `flux:equip`, `flux:map`, `flux:refine` e `flux:reply` | o agente da lente L1, quando o elo resolve um |
+| `holistico:` | todos, **menos** `flux:build`, `flux:equip`, `flux:map`, `flux:prospect`, `flux:refine` e `flux:reply` | o agente da lente L1, quando o elo resolve um |
 | `motor:` | `flux:build` e `flux:equip` | `{nativo <cmd> \| exec_fallback <cmd> \| autonomo \| ausente}` |
 | `destino:` | `flux:equip` e `flux:map` | `{path canonico aprovado \| nao resolvido}` |
 

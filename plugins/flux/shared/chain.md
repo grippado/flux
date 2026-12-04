@@ -10,7 +10,7 @@
 
 ## Princípio (regra pétrea)
 
-**A família encadeia por artefato, não por comando.** `refine` e `probe` escrevem o board que o
+**A família encadeia por artefato, não por comando.** `prospect`, `refine` e `probe` escrevem o board que o
 `issue` consome; `build` abre a PR que `review` e `iterate` consomem. O chain não cria essa relação:
 ele a declara, a valida antes de gastar tempo, e remove a pergunta "e agora?".
 
@@ -51,7 +51,7 @@ A forma de shell abaixo (`flux chain ...`) é a **alvo**: o CLI ainda não parse
 |----------|---------|-----------|
 | `fonte` | entrada livre: ideia, thread, bug, texto, descrição | só nos argumentos; nenhum elo a produz |
 | `alvo-telemetria` | link ou consulta de Sentry/Datadog | só nos argumentos; nenhum elo a produz |
-| `board` | PRD/TRD/slices (`refine`) ou dossiê (`probe`) no vault | `${VAULT_ROOT}`, perfil do board em `${FLUX_ROOT}/shared/board-template.md` |
+| `board` | pré-briefing (`prospect`), PRD/TRD/slices (`refine`) ou dossiê (`probe`) no vault | `${VAULT_ROOT}`, perfil do board em `${FLUX_ROOT}/shared/board-template.md` |
 | `issue` | issue(s) criadas no tracker | tracker |
 | `pr` | PR aberta | GitHub |
 | `review` | review persistido no vault, e as threads que o gate de postagem publicou | vault + PR |
@@ -65,6 +65,7 @@ decidiu, para `review>iterate`.
 
 | elo | consome (qualquer um) | produz | repassa | flags repassadas (v1) |
 |-----|----------------------|--------|---------|------------------|
+| `prospect` | `fonte` | `board` | | a definir |
 | `refine` | `fonte` | `board` | | a definir |
 | `probe` | `alvo-telemetria` | `board` | | a definir |
 | `issue` | `board`, `fonte`, `pr` | `issue` | | a definir |
@@ -110,6 +111,8 @@ Verificar da esquerda para a direita; a primeira aresta ilegal encerra a valida�
 | `build>peek>iterate` | legal | `build` produz `pr`; `peek` e `iterate` repassam e consomem `pr` |
 | `refine>issue>build>review>iterate` | legal | `board`, depois `issue`, depois `pr`, e `pr` atravessa até o fim |
 | `probe>issue` | legal | `probe` produz `board`, que `issue` consome |
+| `prospect>issue` | legal | `prospect` produz `board`, que `issue` consome |
+| `prospect>refine` | **ilegal** nesta versão | `refine` consome `fonte` e o baton só tem `board`. O handoff avulso, `refine <path do board>`, funciona |
 | `review>build` | **ilegal** | `build` consome `issue` ou `fonte`; o baton só tem `pr` e `review` |
 | `refine>build` | **ilegal** | `build` consome `issue` ou `fonte`; `fonte` só vale para o primeiro elo e o baton tem `board`. Ponte: `refine>issue>build` |
 | `iterate>refine` | **ilegal** | `refine` consome `fonte`, e nada produz `fonte` |
