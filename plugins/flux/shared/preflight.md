@@ -480,6 +480,11 @@ que o banner precisa ser.
 
 | token | quando | quem emite |
 |-------|--------|-----------|
+| `gh ausente` | o elo declara `bin: gh` como soft e o binário não está no `PATH`; é ausência do executável, não falha de autenticação nem de acesso a um repo | o elo que declarou o soft, no banner inicial; em `flux:equip`, o Step 4e também o reemite se o binário sumir antes da publicação |
+| `gh nao autenticado` | `gh auth status` falha para o host do destino aprovado; o repo pode continuar acessível após autenticação | `flux:equip`, Step 4e, quando o preflight de publicação falhar |
+| `destino GitHub inacessivel` | autenticação passou, mas `gh repo view` não consegue ler o destino `owner/name` aprovado | `flux:equip`, Step 4e, quando o preflight de publicação falhar |
+| `sem permissao de escrita GitHub` | `gh repo view` identifica o destino aprovado, mas `viewerPermission` não permite criar a branch e PR | `flux:equip`, Step 4e, quando o preflight de publicação falhar |
+| `destino sem checkout local` | no modo `--l3-pr`, o `owner/name` escolhido não tem checkout local utilizável para criar uma worktree; reemitir o banner após a escolha, com `destino: nao resolvido`, e parar antes da prévia | `flux:equip`, Step 4e, após o Gate A |
 | `L3 stale` | a lente L3 roda por espelho (degrau 1 da escada) e a origem mudou desde `synced_from_sha256`, com o hash atual da origem recalculado pela receita do hash do conjunto (1b do `${FLUX_ROOT}/shared/review-agents.md`) | o elo que resolveu as lentes |
 | `indice ausente` | não há `flux-agents.json` na raiz de agents | idem |
 | `indice stale` | há índice, e ele não passou o teste de frescor | idem |

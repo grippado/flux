@@ -300,7 +300,7 @@ o `refine`; quando ele já nomeia as correções, é direto para o `issue`.
 Acima do ciclo, e fora dele, moram dois verbos que não tratam de uma entrega:
 
 - [`flux:map`](plugins/flux/skills/map/SKILL.md) — o verbo de **sanidade**. Levanta a instalação inteira nesta máquina (raízes de agents, manifestos, repos, as três lentes de cada um, colisões de nome), grava o índice que os demais elos consomem, e relata o que está torto com a remediação de cada caso. Executando de novo, mostra o **delta**: agents novos, repos novos, suites que quebraram. E não para no diagnóstico: item a item, ele **despacha** o `flux:equip` para consertar o que você aceitar, vários repos em paralelo, reconciliando o índice no fim. É o candidato natural a primeiro comando numa máquina nova.
-- [`flux:equip`](plugins/flux/skills/equip/SKILL.md) — o verbo de **preparo**. Equipa um repo com o motor de execução e a suite de specialists que os elos consomem, e expõe a L3 do repo quando ela existe e não está alcançável. Entra quando falta alguma dessas camadas, e sai.
+- [`flux:equip`](plugins/flux/skills/equip/SKILL.md) — o verbo de **preparo**. Equipa um repo com o motor de execução e a suite de specialists que os elos consomem, e expõe a L3 do repo quando ela existe e não está alcançável. Com `--l3-pr` (opt-in), propõe uma **PR draft** que leva os agents L3 de review do repo para o `.claude/agents/` de outro repo, com prévia de paths, diff e conflitos, e duas autorizações separadas: escrever e commitar numa worktree do destino, depois push e abertura da PR. Cancelar antes da primeira não deixa rastro; arquivo existente nunca é sobrescrito. Entra quando falta alguma dessas camadas, e sai.
 
 A divisão entre os dois é limpa: **`map` levanta, propõe e despacha; `equip` é quem escreve o reparo.** Nenhum conserto acontece fora do verbo que é dono do gate daquela escrita, e recusar tudo no gate deixa o `map` sendo o que ele era, um levantamento — a propriedade que faz dele um comando que se roda sem medo.
 
@@ -326,7 +326,7 @@ ponto para transformar um caso em comunicação embasada, não apenas depois do 
 | [`flux:land`](plugins/flux/skills/land/SKILL.md) | issue/feature multi-PR | ordem de merge, validação de regressão, go/no-go | mantém PRs merge-ready; **nunca mergeia** |
 | [`flux:chain`](plugins/flux/skills/chain/SKILL.md) | cadeia de elos (`review>iterate`) + alvo do primeiro elo | validação da gramática antes de rodar, baton entre os elos, um banner por elo; cada elo mantém os próprios gates | não escreve por conta; escreve o que cada elo escreve. Hoje executa só `review>iterate` |
 | [`flux:reply`](plugins/flux/skills/reply/SKILL.md) | permalink de thread | rascunho Slack-safe + ata no vault | salva rascunho; **nunca posta sozinho**. O `flux:build` oferece chamá-lo para pedir review no canal de PRs e o `flux:review` e o `flux:iterate`, para avisar o resultado na thread do pedido (aprovação, comentários, threads endereçadas ou em aberto). Mostra o preview antes de salvar; só o `--auto` chamado pelo `flux:iterate` (watch e `--auto`) salva sem gate, sempre como rascunho |
-| [`flux:equip`](plugins/flux/skills/equip/SKILL.md) | repo | motor de execução (L0) + suite de specialists local (L2) + L3 exposta | sim, **fora do repo alvo**, pelo contrato de destino; manifesto só sob gate |
+| [`flux:equip`](plugins/flux/skills/equip/SKILL.md) | repo | motor de execução (L0) + suite de specialists local (L2) + L3 exposta | sim, **fora do repo alvo**, pelo contrato de destino; manifesto só sob gate. Com `--l3-pr`, só como PR draft, após dois gates |
 | [`flux:map`](plugins/flux/skills/map/SKILL.md) | nada (a máquina) | inventário das lentes, delta desde a última execução, relatório de integridade | o índice `flux-agents.json`; os consertos **despacha ao `equip`**, nunca escreve por conta |
 
 **Um board por sessão, um board por caso.** Tudo o que uma sessão faz, de qualquer verbo e das skills de fora do flux que rodarem junto, entra numa nota só no vault; e o caso (a PR, o ticket, a thread) volta ao mesmo board nas sessões seguintes, em qualquer harness. O `provenance` do board lista as sessões em `runs`, uma linha por sessão, com id de sessão, harness, máquina e, quando o manifesto declara um lançador, o id da run dele, e o corpo abre com um `## TL;DR` que diz o que está sendo feito agora. Contrato em [`board-template.md`](plugins/flux/shared/board-template.md).
@@ -519,6 +519,8 @@ scripts/check-manifests.sh            # version e name iguais nos cinco manifest
 scripts/check-codex-agent-contract.sh # o adaptador Codex continua descrito nos shared/
 scripts/check-prune-parity.sh         # poda da varredura de manifestos igual no flux-context.md e na CLI; roda em CI
 scripts/check-context-ascent.sh       # todo verbo sobe a árvore por .claude/ e .cursor/ (ou aponta para o shared)
+scripts/check-shared-refs.sh          # toda referência a shared/<nome>.md existe, a declaração aviso-slack: está nos SKILLs, sem shared órfão; roda em CI
+scripts/test-check-shared-refs.sh     # fixtures do check-shared-refs.sh; roda em CI
 scripts/check-agents-hash.sh          # receita do hash do conjunto de agents no 1b do review-agents.md, e agents-index, map, equip e preflight apontam para ela
 shellcheck plugins/flux/scripts/*.sh  # recomendado ao tocar em scripts (ver "Scripts auxiliares")
 scripts/test-iterate-watch-gate.sh    # ao tocar em iterate-watch-gate.sh: gh e sleep falsos, sem rede e sem espera
@@ -531,7 +533,7 @@ nenhum dos dois enxerga `.cursor-plugin/` nem `.codex-plugin/`. É por isso que 
 existe: um bump que esquece parte dos cinco passa verde nos dois `validate`, e o mesmo corpo de skills
 chega ao usuário com versão diferente conforme o harness. O `check-codex-agent-contract.sh` faz o
 mesmo pelo texto dos `shared/`: é um canário que falha se a descrição do adaptador Codex sumir de
-`codex-compat.md`, `preflight.md` ou `review-agents.md`. O `check-context-ascent.sh` é o canário da
+`codex-compat.md`, `preflight.md` ou `review-agents.md`. O `check-shared-refs.sh` pega referência a `shared/<nome>.md` que não existe, SKILL que cita a seção de aviso do Slack sem declarar `aviso-slack:` e shared que ninguém cita (é heurística textual). O `check-context-ascent.sh` é o canário da
 subida do manifesto: falha se um SKILL listar `.claude/flux-context.json` sem o `.cursor/`
 correspondente a até 3 linhas, se um parágrafo descrever a subida (`subindo`, `sobe`, `sobem`, `subir`)
 só por `.claude/`, ancorar a raiz do workspace só no `.claude/` ou copiar o default de
