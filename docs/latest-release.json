@@ -1,5 +1,16 @@
 {
   "latest": {
+    "version": "1.56.0",
+    "tag": "v1.56.0",
+    "published_at": "2026-12-04T13:33:34Z",
+    "html_url": "https://github.com/grippado/flux/releases/tag/v1.56.0",
+    "summary": {
+      "en": "flux:equip --l3-pr proposes a draft PR for explicitly read-only L3 agents, with separate write and publish approvals.",
+      "pt": "flux:equip --l3-pr prepara uma PR draft para agents L3 explicitamente read-only, com aprovações separadas para escrita e publicação."
+    },
+    "changelog_source": "tag_message"
+  },
+  "previous": {
     "version": "1.55.9",
     "tag": "v1.55.9",
     "published_at": "2026-12-02T21:05:26Z",
@@ -7,17 +18,6 @@
     "summary": {
       "en": "🐛 fix(review): gate de aviso no canal do Slack vira passo 8d e todo desfecho declara o resultado (LAB-458)",
       "pt": "🐛 fix(review): gate de aviso no canal do Slack vira passo 8d e todo desfecho declara o resultado (LAB-458)"
-    },
-    "changelog_source": "tag_message"
-  },
-  "previous": {
-    "version": "1.55.8",
-    "tag": "v1.55.8",
-    "published_at": "2026-12-02T17:09:55Z",
-    "html_url": "https://github.com/grippado/flux/releases/tag/v1.55.8",
-    "summary": {
-      "en": "Approve gate in review lists priorities before everything, like the other verdicts; the menu fallback and the per-gate token rule now live in one place.",
-      "pt": "O gate de aprovar do review põe só prioridades antes de tudo, como os demais vereditos; a queda do menu e a regra de token por gate ficam numa fonte só."
     },
     "changelog_source": "tag_message"
   },
