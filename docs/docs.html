@@ -24,7 +24,7 @@
     .verb{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:22px 24px;margin:18px 0}.verb h3{margin:0 0 8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.verb h3 code{background:none;border:0;padding:0;font-size:1.05rem}.verb .tag{font-size:.6rem}.verb dl{display:grid;grid-template-columns:110px 1fr;gap:6px 14px;font-size:.82rem;margin:14px 0 0;padding-top:14px;border-top:1px solid var(--line)}.verb dt{color:var(--violet);font-weight:700}.verb dd{margin:0;color:var(--muted)}.verb.todo{border-style:dashed;opacity:.75}
     .tag{font-size:.62rem;text-transform:uppercase;letter-spacing:.12em;font-weight:800;padding:3px 7px;border-radius:6px;border:1px solid var(--line);color:var(--muted)}.tag.setup{border-color:var(--violet);color:var(--violet)}.tag.optional{border-style:dashed;border-color:var(--violet);color:var(--violet)}.tag.draft{border-color:var(--green);color:var(--green)}
     .docs-hero{padding:56px 0 0}.docs-hero .lede{max-width:640px}
-    @media(max-width:900px){.docs{grid-template-columns:1fr;gap:30px}.docs-nav{position:static;display:flex;flex-wrap:wrap;gap:0 18px}.docs-nav ul{margin:0 0 10px}.lens{grid-template-columns:1fr}.verb dl{grid-template-columns:1fr}}
+    @media(max-width:900px){.docs{grid-template-columns:1fr;gap:30px}.docs-nav{position:static;display:flex;flex-wrap:wrap;gap:0 18px}.docs-nav .eyebrow{flex-basis:100%;margin:0 0 4px}.docs-nav ul{display:flex;flex-wrap:wrap;gap:0 8px;width:100%;margin:0 0 12px}.lens{grid-template-columns:1fr}.verb dl{grid-template-columns:1fr}}
   </style>
 </head>
 <body>
@@ -43,19 +43,49 @@
   <main class="wrap">
     <section class="docs-hero">
       <p class="eyebrow">Documentation</p>
-      <h1>The CLI, in depth. <span class="muted">Then the verbs.</span></h1>
-      <p class="lede">The landing page tells you what Flux is. This page tells you how it resolves where you are, what it puts in front of the agent, and what each verb does with it.</p>
+      <h1>Start with the outcome. <span class="muted">Choose the verb.</span></h1>
+      <p class="lede">A practical guide to all 13 Flux verbs: what to run, what each one produces, where the work goes next, and where a human decision is required.</p>
     </section>
 
     <div class="docs">
       <aside class="docs-nav" aria-label="Docs navigation">
-        <p class="eyebrow">CLI</p>
+        <p class="eyebrow">Start here</p>
+        <ul>
+          <li><a href="#start">TL;DR and verb picker</a></li>
+          <li><a href="#journeys">Common journeys</a></li>
+          <li><a href="#boards">Boards and handoffs</a></li>
+          <li><a href="#gates">Human decisions</a></li>
+          <li><a href="#chain-limits">What chain runs</a></li>
+        </ul>
+        <p class="eyebrow">Explore and plan</p>
+        <ul>
+          <li><a href="#v-prospect">prospect</a></li>
+          <li><a href="#v-probe">probe</a></li>
+          <li><a href="#v-refine">refine</a></li>
+          <li><a href="#v-issue">issue</a></li>
+        </ul>
+        <p class="eyebrow">Build and deliver</p>
+        <ul>
+          <li><a href="#v-build">build</a></li>
+          <li><a href="#v-peek">peek</a></li>
+          <li><a href="#v-review">review</a></li>
+          <li><a href="#v-iterate">iterate</a></li>
+          <li><a href="#v-land">land</a></li>
+          <li><a href="#v-chain">chain</a></li>
+          <li><a href="#v-reply">reply</a></li>
+        </ul>
+        <p class="eyebrow">Set up</p>
+        <ul>
+          <li><a href="#v-equip">equip</a></li>
+          <li><a href="#v-map">map</a></li>
+        </ul>
+        <p class="eyebrow">CLI reference</p>
         <ul>
           <li><a href="#why">Why a CLI</a></li>
           <li><a href="#install">Install</a></li>
           <li><a href="#model">Mental model</a></li>
           <li><a href="#usage">Usage</a></li>
-          <li class="sub"><a href="#verbs-cli">Verbs</a></li>
+          <li class="sub"><a href="#verbs-cli">CLI subcommands</a></li>
           <li class="sub"><a href="#mechanical">Mechanical subcommands</a></li>
           <li class="sub"><a href="#flags">Flags</a></li>
           <li class="sub"><a href="#harness">Which harness</a></li>
@@ -66,25 +96,67 @@
           <li><a href="#env">Environment variables</a></li>
           <li><a href="#troubleshooting">Troubleshooting</a></li>
         </ul>
-        <p class="eyebrow">Verbs</p>
-        <ul>
-          <li><a href="#cycle">The cycle</a></li>
-          <li class="sub"><a href="#v-issue">issue</a></li>
-          <li class="sub"><a href="#v-build">build</a></li>
-          <li class="sub"><a href="#v-review">review · peek</a></li>
-          <li class="sub"><a href="#v-iterate">iterate</a></li>
-          <li class="sub"><a href="#v-land">land</a></li>
-          <li class="sub"><a href="#v-reply">reply</a></li>
-          <li><a href="#v-setup">Setup verbs</a></li>
-          <li class="sub"><a href="#v-map">map</a></li>
-          <li class="sub"><a href="#v-equip">equip</a></li>
-          <li><a href="#v-optional">Optional verbs</a></li>
-          <li class="sub"><a href="#v-refine">refine</a></li>
-          <li class="sub"><a href="#v-probe">probe</a></li>
-        </ul>
       </aside>
 
       <article class="docs-body">
+
+        <h2 id="start">TL;DR: choose the verb by the work you have</h2>
+        <p>Flux is a family of skills for moving work from context to delivery. Start with the outcome you need. Each verb does one job and hands a named artifact or decision to the next step.</p>
+        <table>
+          <tr><th>When you need to…</th><th>Start with</th><th>It gives you</th></tr>
+          <tr><td>Gather what is already known about an idea</td><td><a href="#v-prospect"><code>prospect</code></a></td><td>A source-backed pre-brief on a vault board</td></tr>
+          <tr><td>Measure an issue in production</td><td><a href="#v-probe"><code>probe</code></a></td><td>A quantified telemetry dossier</td></tr>
+          <tr><td>Decide scope and split a feature</td><td><a href="#v-refine"><code>refine</code></a></td><td>A PRD, TRD, and ordered slices</td></tr>
+          <tr><td>Turn a request into a tracker ticket</td><td><a href="#v-issue"><code>issue</code></a></td><td>A code-grounded draft, then a ticket after approval</td></tr>
+          <tr><td>Implement one ticket</td><td><a href="#v-build"><code>build</code></a></td><td>Code and a draft pull request</td></tr>
+          <tr><td>Get a quick read of a change</td><td><a href="#v-peek"><code>peek</code></a></td><td>A read-only report in chat</td></tr>
+          <tr><td>Get a formal review</td><td><a href="#v-review"><code>review</code></a></td><td>Reconciled findings and a review decision</td></tr>
+          <tr><td>Resolve one pull request's open loop</td><td><a href="#v-iterate"><code>iterate</code></a></td><td>Verified thread responses, fixes, and CI follow-up</td></tr>
+          <tr><td>Coordinate a delivery with several pull requests</td><td><a href="#v-land"><code>land</code></a></td><td>Dependency order and a go/no-go recommendation</td></tr>
+          <tr><td>Run a supported sequence of verbs</td><td><a href="#v-chain"><code>chain</code></a></td><td>A validated baton between the verbs</td></tr>
+          <tr><td>Follow a work case in Slack</td><td><a href="#v-reply"><code>reply</code></a></td><td>A verified answer draft and a case board</td></tr>
+          <tr><td>Prepare a repo or machine for Flux</td><td><a href="#v-equip"><code>equip</code></a> / <a href="#v-map"><code>map</code></a></td><td>Missing execution and review setup, or an inventory</td></tr>
+        </table>
+        <div class="callout"><p><b>Invocation note.</b> Examples below use Claude Code's skill form, such as <code>/flux:review</code>. Cursor and Codex expose the installed skill names through their own interfaces. The <code>flux</code> CLI currently supports ten subcommands: <code>review</code>, <code>refine</code>, <code>issue</code>, <code>build</code>, <code>peek</code>, <code>iterate</code>, <code>land</code>, <code>reply</code>, <code>map</code>, and <code>equip</code>. <code>prospect</code>, <code>probe</code>, and <code>chain</code> are skills, not CLI subcommands.</p></div>
+
+        <h2 id="journeys">Common journeys</h2>
+        <h3>From an idea to a pull request</h3>
+        <ol>
+          <li><strong>Optional context:</strong> run <a href="#v-prospect"><code>prospect</code></a> when you have links, a thread, or a ticket to gather. It writes a pre-briefing board; it does not search the web, decide scope, or create a ticket.</li>
+          <li><strong>Decide the shape:</strong> pass the board path to <a href="#v-refine"><code>refine</code></a> when you need a PRD, technical plan, and slices. Skip it when the scope is already clear.</li>
+          <li><strong>Create the work item:</strong> pass the source or board to <a href="#v-issue"><code>issue</code></a>. Review the draft, then approve the Linear creation gate.</li>
+          <li><strong>Implement:</strong> give <a href="#v-build"><code>build</code></a> the repo and ticket. It prepares a branch and worktree, uses that repo's execution engine, and opens a draft PR.</li>
+          <li><strong>Review and close:</strong> use <a href="#v-peek"><code>peek</code></a> for a quick read or <a href="#v-review"><code>review</code></a> for the formal review. Use <a href="#v-iterate"><code>iterate</code></a> to handle one PR's findings and CI. A person merges it.</li>
+          <li><strong>Coordinate a set:</strong> use <a href="#v-land"><code>land</code></a> when the delivery has multiple related PRs. It recommends readiness and order; it never merges.</li>
+        </ol>
+        <h3>Investigate a production issue</h3>
+        <p>Use <a href="#v-probe"><code>probe</code></a> with Sentry or Datadog targets to measure what is happening. Pass its board to <a href="#v-issue"><code>issue</code></a> when the evidence supports actionable work. The telemetry source remains unchanged.</p>
+        <h3>Review a pull request</h3>
+        <p>Use <code>peek</code> for a fast, read-only opinion; <code>review</code> for findings that are reconciled and saved; and <code>iterate</code> to verify and resolve the open loop on one PR. Use <code>chain</code> only when its supported sequence fits; the human gates inside each verb still apply.</p>
+
+        <h2 id="boards">Boards and handoffs</h2>
+        <p>Exploration and delivery verbs use a vault board to keep source links, evidence, decisions, and next steps together. When a verb returns a board path, pass that exact path to the next skill. The next skill rereads the board as its source of truth; Flux does not silently turn every suggested handoff into an automatic run.</p>
+        <ul>
+          <li><code>prospect</code>, <code>probe</code>, and <code>refine</code> produce exploration boards. <code>issue</code> reads those boards and adds the ticket identity after creation.</li>
+          <li><code>build</code> adds the pull request to the case. <code>review</code> and <code>iterate</code> record their work on the relevant board when a vault is available.</li>
+          <li><code>land</code> has a delivery board for the PR set. <code>reply</code> keeps a conversation board as a Slack case moves across surfaces.</li>
+          <li>Boards can be resumed in a later session. They preserve evidence and decisions; they are not a substitute for the live Linear issue, PR, telemetry, or Slack thread.</li>
+        </ul>
+
+        <h2 id="gates">Human decisions</h2>
+        <p>Flux keeps decisions with the person who owns them. A gate is part of the verb's contract, not a prompt to skip automatically.</p>
+        <ul>
+          <li><code>issue</code> creates a Linear ticket only after the draft is approved.</li>
+          <li><code>build</code> measures scope and can ask you to cut a task before dispatch. It creates a draft PR, not a merge.</li>
+          <li><code>review</code> asks before posting or applying changes. <code>iterate</code> waits when a thread needs human discussion and never approves or merges.</li>
+          <li><code>reply</code> shows the Slack message preview and saves only a draft after you choose it. It never sends the message.</li>
+          <li><code>map</code> gates its index write. <code>equip</code> gates approved destinations and any manifest changes; existing files are not overwritten.</li>
+          <li><code>land</code> reports a go/no-go. The merge remains a human action.</li>
+        </ul>
+
+        <h2 id="chain-limits">What chain runs today</h2>
+        <p><code>chain</code> validates a sequence and carries references to outputs between verbs. In the current contract, only <code>review&gt;iterate</code> executes. Other legal chains print a plan and stop; illegal chains are refused before any verb runs. Each executed verb keeps its own gates.</p>
+        <p>The CLI does not parse chains. The executable sequence also requires a harness that can dispatch sibling skills; the current Codex contract reports <code>FLUX_CMD</code> unavailable and aborts instead of running the steps inline. The broader prospect-to-merge journey is a sequence of explicit handoffs, not a one-command automation.</p>
 
         <h2 id="why">Why a CLI</h2>
         <p>A skill runs <strong>inside</strong> a session. It does not choose the directory the session was born in, it cannot see which binaries are on the PATH, and finding that out costs tool calls that eat the context the work needed.</p>
@@ -139,6 +211,7 @@ flux resolve --json   # print the resolved context</code></pre>
           <tr><td>map</td><td>surveys the family's installation on this machine</td></tr>
           <tr><td>equip</td><td>equips a repo with an execution engine and specialists</td></tr>
         </table>
+        <p>This is the CLI subcommand set, not the whole skill family. <code>prospect</code>, <code>probe</code>, and <code>chain</code> run as harness skills and are not parsed by the current CLI.</p>
         <p><strong>With no arguments</strong>, <code>flux</code> opens an interactive mode that asks for the verb (a menu with each one's description), the target, the repo, and whether to run on another machine. It assembles the equivalent <code>argv</code> and follows the same path as always. It only opens when <code>stdin</code> is a TTY; inside a script, <code>flux</code> with no arguments prints the usage and exits.</p>
 <pre><code>flux                              # interactive
 flux peek                         # glance at the current working tree
@@ -307,141 +380,194 @@ Host production
         <h3><code>&lt;binary&gt; not found on PATH</code></h3>
         <p>The resolved harness is not on the <code>PATH</code>. The check uses <code>/usr/bin/which</code>, which only sees binaries; a shell function does not appear there even though it works at execution, which uses an interactive shell. If your <code>claude</code> is a function, point at it with <code>FLUX_CLAUDE_CMD</code>: the guard is skipped when the invocation comes from an override, because the CLI cannot validate a target you dictated. For cursor, the guard checks the <code>cursor</code> binary, not the <code>agent</code> subcommand; probing it live would cost seconds per call, so that stays a known limitation.</p>
 
-        <h2 id="cycle">The verbs: the cycle</h2>
-        <p>Everything above is what the CLI does <em>before</em> a verb runs. This is what the verbs do. The family is a cycle, and each verb hands off to the next:</p>
+        <h2 id="cycle">The 13 verbs</h2>
+        <p>Each entry below has a use case, a command example, its inputs and outputs, its write boundary, limits, and handoff. The linked <code>SKILL.md</code> is the full contract.</p>
         <div class="cycle">
-          <a href="#v-issue">issue</a><i>→</i><a href="#v-build">build</a><i>→</i><a href="#v-review">review · peek</a><i>→</i><a href="#v-iterate">iterate</a><i>→</i><a href="#v-land">land</a><i>→</i><a href="#v-reply">reply</a>
+          <a href="#v-prospect">prospect</a><i>→</i><a href="#v-refine">refine</a><i>→</i><a href="#v-issue">issue</a><i>→</i><a href="#v-build">build</a><i>→</i><a href="#v-review">review</a><i>→</i><a href="#v-iterate">iterate</a><i>→</i><a href="#v-land">land</a>
         </div>
-        <p>Two verbs sit <strong>outside</strong> the cycle and prepare the ground (<a href="#v-setup">map, equip</a>); two are <strong>optional</strong> detours (<a href="#v-optional">refine, probe</a>). Every verb opens its output with a <strong>profile banner</strong> declaring which lenses it found and what degraded, so a reduced run can never pass for a full one.</p>
-        <div class="callout"><p><b>Every entry has the same shape.</b> What it takes, what it produces, where it writes, what it never does, and where it hands off. The full contract of each verb is its <code>SKILL.md</code>; this is the navigable layer over it.</p></div>
+        <div class="callout"><p><b>Optional and operational verbs.</b> <code>probe</code> investigates production; <code>peek</code> is a quick read-only look; <code>reply</code> drafts communication; <code>map</code> and <code>equip</code> prepare the machine and repos. None is required for every delivery.</p></div>
 
-        <div class="verb" id="v-issue">
-          <h3><code>flux:issue</code> <a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/issue/SKILL.md" style="font-size:.78rem;font-weight:500">SKILL.md ↗</a></h3>
-          <p>Turns any source (a Slack thread, free text, a PR) into a high-quality issue, grounded in real code by the repo's specialists, with link discipline and correct writing. Writes a reviewable draft to the vault and only creates in Linear after you approve.</p>
+        <div class="verb" id="v-prospect">
+          <h3><code>prospect</code> <a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/prospect/SKILL.md" style="font-size:.78rem;font-weight:500">SKILL.md ↗</a></h3>
+          <p><strong>Use when:</strong> you have an idea or case with links and want the existing context gathered before deciding what to build.</p>
+          <pre><code>/flux:prospect "Add CSV export to billing reports" --repo billing</code></pre>
           <dl>
-            <dt>Takes</dt><dd>a thread, a text, a PR</dd>
-            <dt>Produces</dt><dd>issue body with code-grounded evidence (<code>file:line</code>, verdicts: confirms / partial / refutes / no evidence)</dd>
-            <dt>Writes</dt><dd>vault board; Linear only after the human gate</dd>
-            <dt>Gates</dt><dd>creation in Linear</dd>
-            <dt>Hands off to</dt><dd><code>flux:build &lt;ticket&gt;</code></dd>
-          </dl>
-        </div>
-
-        <div class="verb" id="v-build">
-          <h3><code>flux:build</code> <a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/build/SKILL.md" style="font-size:.78rem;font-weight:500">SKILL.md ↗</a></h3>
-          <p>The execution link. Takes a ticket and a repo, resolves <strong>which execution engine that repo has</strong>, and dispatches. It does not implement the task: it resolves repo and engine, loads context, and delegates. Before dispatching it <strong>measures scope</strong> from what is already on screen, and offers a cut when the task will not fit one run.</p>
-          <dl>
-            <dt>Takes</dt><dd>a ticket or a description, plus a repo</dd>
-            <dt>Produces</dt><dd>code and a draft PR, through the repo's engine</dd>
-            <dt>Engine</dt><dd>native (<code>.claude/commands/workflow.md</code>) → <code>exec_fallback</code> from the manifest → autonomous mode</dd>
-            <dt>Gates</dt><dd>scope, when the task reads as too large for one run</dd>
-            <dt>Hands off to</dt><dd><code>flux:review</code> or <code>flux:peek</code> on the PR</dd>
-          </dl>
-        </div>
-
-        <div class="verb" id="v-review">
-          <h3><code>flux:review</code> <span class="muted">·</span> <code>flux:peek</code> <a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/review/SKILL.md" style="font-size:.78rem;font-weight:500">review ↗</a> <a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/peek/SKILL.md" style="font-size:.78rem;font-weight:500">peek ↗</a></h3>
-          <p><strong>review</strong> is the formal one: holistic reviewer plus the repo's specialists, reconciled, with the canonical text badges (<code>request-change</code>, <code>breaking-change</code>, <code>question</code>, <code>suggestion</code>, <code>praise</code>, <code>note</code>), persisted to the vault and posted to GitHub. <strong>peek</strong> is the quick glance: holistic reviewer only, printed in chat, nothing persisted, nothing posted.</p>
-          <dl>
-            <dt>Takes</dt><dd>a PR, a branch, a diff, a doc, a path</dd>
-            <dt>Produces</dt><dd>findings with <code>file:line</code> citations; review also produces a decision</dd>
-            <dt>Writes</dt><dd>review: vault and GitHub. peek: nothing</dd>
-            <dt>Hands off to</dt><dd><code>flux:iterate</code> on the PR</dd>
-          </dl>
-        </div>
-
-        <div class="verb" id="v-iterate">
-          <h3><code>flux:iterate</code> <a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/iterate/SKILL.md" style="font-size:.78rem;font-weight:500">SKILL.md ↗</a></h3>
-          <p>The active sibling of review. Closes the loop on <strong>one</strong> PR: reads the open threads, verifies every claim against the real code, applies what holds, replies, reacts, resolves, commits, pushes, and reconciles the PR title and description with what the round decided. By default it stays alive watching CI and new bot rounds until the PR settles. <code>--dry</code> drafts the replies read-only and saves them to the vault.</p>
-          <p>Before any of that comes the <strong>base-integration gate</strong>: a PR that no longer merges with its base is a PR nobody writes on, and its green CI is a false signal. Mechanical conflicts are resolved; semantic ones (same function, same test, a migration, a contract) always wait for a human, even under <code>--auto</code>.</p>
-          <dl>
-            <dt>Takes</dt><dd>one PR</dd>
-            <dt>Produces</dt><dd>threads verified, fixes applied, replies posted, CI watched, a board in the vault</dd>
-            <dt>Writes</dt><dd>a dedicated worktree for the PR branch, never the main tree; GitHub, on your own PR. Someone else's PR is <code>no-push</code> by default: interaction only, unless you ask and confirm in text</dd>
-            <dt>Never</dt><dd>approves, merges, force-pushes without lease, resolves a thread marked <code>needs-discussion</code>, or renames a title's ticket prefix</dd>
-            <dt>Hands off to</dt><dd><code>flux:land</code> when the PR is one of several, or the human merge</dd>
-          </dl>
-        </div>
-
-        <div class="verb" id="v-land">
-          <h3><code>flux:land</code> <a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/land/SKILL.md" style="font-size:.78rem;font-weight:500">SKILL.md ↗</a></h3>
-          <p>The layer above review and iterate. Sees the <strong>set of PRs</strong> of one feature spread across repos and drives all of them to merge-ready, in the right order and without regression: discovers them, orders them by dependency, validates regression with the specialists, keeps each one merge-ready by delegating to <code>flux:iterate</code>, and emits a <strong>go / no-go</strong>. It assumes the PRs already exist; creating them is <code>flux:build</code>'s job.</p>
-          <dl>
-            <dt>Takes</dt><dd>an issue or feature that maps to several PRs</dd>
-            <dt>Produces</dt><dd>merge order, blocking graph, regression verdict per PR, go/no-go, a delivery board with one child iterate board per PR</dd>
-            <dt>Writes</dt><dd>through each PR's iterate, in that PR's worktree; the delivery board in the vault</dd>
-            <dt>Never</dt><dd>merges. The go/no-go is a recommendation; the merge is yours. Never runs an iterate inline: one PR is one subagent, and the main context only orchestrates</dd>
-            <dt>Hands off to</dt><dd>the human merge, then <code>flux:reply</code> to communicate</dd>
-          </dl>
-        </div>
-
-        <div class="verb" id="v-reply">
-          <h3><code>flux:reply</code> <a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/reply/SKILL.md" style="font-size:.78rem;font-weight:500">SKILL.md ↗</a></h3>
-          <p>Follows a <strong>case</strong> of work on Slack, grounded in the codebase. The unit is the case, not the thread: a discussion rarely stays where it started, it leaves the helpdesk, becomes a DM, and comes back as a thread in a team channel. The board follows it across every surface instead of leaving each move as an orphan note. Fact-gathering goes to one prospector per repo, in parallel; writing goes to an answerer.</p>
-          <dl>
-            <dt>Takes</dt><dd>a Slack permalink (thread, DM, channel)</dd>
-            <dt>Produces</dt><dd>a reply drafted from verified facts, and a live board with the open items, who holds each one, and where</dd>
-            <dt>Writes</dt><dd>the board in the vault; a <strong>draft</strong> in Slack, only after you choose it</dd>
-            <dt>Never</dt><dd>sends a message. Sending is yours, in Slack, after reviewing the draft. Reacting only through the menu you chose</dd>
-            <dt>Hands off to</dt><dd><code>flux:issue</code> when the case produces work, or <code>flux:land</code> when it tracks a delivery</dd>
-          </dl>
-        </div>
-
-        <h2 id="v-setup">Setup verbs <span class="tag setup">setup</span></h2>
-        <p>Two verbs sit outside the cycle. They are what you do <em>to</em> a machine or a repo so that the cycle can run with every lens and without falling into autonomous mode.</p>
-
-        <div class="verb" id="v-map">
-          <h3><code>flux:map</code> <a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/map/SKILL.md" style="font-size:.78rem;font-weight:500">SKILL.md ↗</a></h3>
-          <p>The sanity verb. Answers the question no other verb has the scope to answer: <strong>what does this machine have, and what is broken?</strong> Surveys the agent roots, the context manifests, the known repos, the three lenses of each one, and <code>name:</code> collisions, and writes the index the other verbs consume. Run it again and it shows what changed since last time. Suggested before anything, required by nothing.</p>
-          <dl>
-            <dt>Takes</dt><dd>nothing (the machine), or <code>--repo</code> to narrow</dd>
-            <dt>Produces</dt><dd>inventory, delta since the last run, and an integrity report with one-click remediation</dd>
-            <dt>Writes</dt><dd>the agents index, after a gate. Repairs are dispatched to <code>flux:equip</code>, accepted one by one, never applied by map itself</dd>
-            <dt>Never</dt><dd>writes inside any checkout, or invokes a repo agent to "see if it works"</dd>
-            <dt>Flags</dt><dd><code>--dry</code> report only · <code>--apply</code> skips the index gate, and only that · <code>--no-fix</code> report with the remediation commands printed, nothing offered</dd>
-          </dl>
-        </div>
-
-        <div class="verb" id="v-equip">
-          <h3><code>flux:equip</code> <a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/equip/SKILL.md" style="font-size:.78rem;font-weight:500">SKILL.md ↗</a></h3>
-          <p>Equips a repo with the two things the other verbs consume but do not produce: the <strong>execution engine</strong> (L0) that <code>flux:build</code> dispatches to, and the <strong>local specialist suite</strong> (L2) that review, iterate and land reconcile. Diagnoses first, then writes only what is missing. Everything goes through the write-destination contract, never inside the target checkout, and writing to the manifest is an action with its own gate.</p>
-          <dl>
-            <dt>Takes</dt><dd>a repo, optionally <code>--engine-only</code>, <code>--agents-only</code>, <code>--from-kit</code>, <code>--expose-l3</code></dd>
-            <dt>Produces</dt><dd>an engine command and/or a specialist suite, authored by reading the repo's real stack, scripts and conventions</dd>
-            <dt>Writes</dt><dd>to the approved destination on <strong>your</strong> machine; <code>exec_fallback</code> and <code>write_destinations</code> in the manifest only after their own gate</dd>
-            <dt>Never</dt><dd>writes inside the target repo, overwrites what exists, or runs any task</dd>
-            <dt>Hands off to</dt><dd><code>flux:build</code> if there was work waiting; nothing if it was maintenance</dd>
-          </dl>
-        </div>
-
-        <h2 id="v-optional">Optional verbs <span class="tag optional">optional</span></h2>
-        <p>Two detours before <code>flux:issue</code>. Neither is required: whoever does not need to refine or investigate goes straight to the issue.</p>
-
-        <div class="verb" id="v-refine">
-          <h3><code>flux:refine</code> <a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/refine/SKILL.md" style="font-size:.78rem;font-weight:500">SKILL.md ↗</a></h3>
-          <p>Refinement in one round, a fast SDD. Takes the same input as <code>flux:issue</code> (an idea, a thread, a bug) and produces, before the issue body, the three artifacts a feature needs to be sliced well: a PRD, a TRD and a plan of vertical slices, all grounded in the real code. It <strong>measures scope before working</strong>: what does not fit one round is refused, and you get the proposed cut instead of a shallow refinement that would circulate as a spec.</p>
-          <dl>
-            <dt>Takes</dt><dd>an idea, a thread, a bug; optionally <code>--repo</code>, repeatable for two</dd>
-            <dt>Produces</dt><dd>PRD, TRD, ordered slices, on the same board <code>flux:issue</code> consumes; or a reasoned refusal with the cut</dd>
-            <dt>Writes</dt><dd>vault only</dd>
-            <dt>Never</dt><dd>creates an issue, writes code, or refines a red scope "just a little"</dd>
-            <dt>Hands off to</dt><dd><code>flux:issue</code>, which reads the board and writes the issue bodies</dd>
+            <dt>Receives</dt><dd>An idea, Slack permalink, PR URL, or ticket; optional repo and supplied web links.</dd>
+            <dt>Produces</dt><dd>A pre-briefing with source material, code findings, and gaps on an exploration board.</dd>
+            <dt>Writes</dt><dd>The vault board.</dd>
+            <dt>Limits</dt><dd>Reads links you provide; does not search the web, write a PRD or TRD, decide scope, or create an issue.</dd>
+            <dt>Human step</dt><dd>Choose a repo if the request does not identify one; inspect the gathered evidence.</dd>
+            <dt>Handoff</dt><dd>Pass the board path to <code>refine</code> or directly to <code>issue</code>.</dd>
           </dl>
         </div>
 
         <div class="verb" id="v-probe">
-          <h3><code>flux:probe</code> <a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/probe/SKILL.md" style="font-size:.78rem;font-weight:500">SKILL.md ↗</a></h3>
-          <p>Investigates production telemetry (Sentry and Datadog) and returns a <strong>quantified dossier</strong>: aggregates the targets in parallel, tests the current explanation against the physics of the numbers, confronts the client side with the server side, and crosses it with the real code through the specialists. Writes to the same board <code>flux:issue</code> consumes.</p>
+          <h3><code>probe</code> <a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/probe/SKILL.md" style="font-size:.78rem;font-weight:500">SKILL.md ↗</a></h3>
+          <p><strong>Use when:</strong> you need measured evidence from production telemetry before deciding what the incident means.</p>
+          <pre><code>/flux:probe https://acme.sentry.io/issues/7666833805/ --repo billing</code></pre>
           <dl>
-            <dt>Takes</dt><dd>Sentry issue URLs, Datadog queries; <code>--window</code>, <code>--sample</code>, <code>--service</code> to shape the collection</dd>
-            <dt>Produces</dt><dd>distributions, percentiles, correlations, the plausibility tests that separate the real cause from the one the title suggests</dd>
-            <dt>Writes</dt><dd>vault only</dd>
-            <dt>Never</dt><dd>changes state at the source (no resolving, assigning, commenting), posts to Slack, or concludes from a single event</dd>
-            <dt>Hands off to</dt><dd><code>flux:issue</code></dd>
+            <dt>Receives</dt><dd>Sentry issue IDs or URLs, Datadog queries or URLs, and optional repo, time window, sample, or service filters.</dd>
+            <dt>Produces</dt><dd>A quantified dossier with distributions, percentiles, plausibility checks, and client/server comparison.</dd>
+            <dt>Writes</dt><dd>The vault board.</dd>
+            <dt>Limits</dt><dd>Does not resolve, assign, or comment on telemetry; does not create an issue or post to Slack. It is not a <code>flux</code> CLI subcommand.</dd>
+            <dt>Human step</dt><dd>Choose what to do with the evidence; the report does not turn a signal into a ticket by itself.</dd>
+            <dt>Handoff</dt><dd>Pass the board path to <code>issue</code> when the evidence supports actionable work.</dd>
           </dl>
-          <p class="muted" style="font-size:.82rem;margin:14px 0 0"><code>probe</code> is a verb of the family but not of the CLI: <code>flux probe</code> is not a subcommand. Invoke it from inside a session as <code>/flux:probe</code>.</p>
         </div>
 
+        <div class="verb" id="v-refine">
+          <h3><code>refine</code> <a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/refine/SKILL.md" style="font-size:.78rem;font-weight:500">SKILL.md ↗</a></h3>
+          <p><strong>Use when:</strong> the outcome, technical approach, or slice boundaries need one grounded refinement round.</p>
+          <pre><code>/flux:refine "Support multiple currencies in checkout totals" --repo billing</code></pre>
+          <dl>
+            <dt>Receives</dt><dd>An idea, Slack permalink, PR URL, ticket, or compatible prospect board path.</dd>
+            <dt>Produces</dt><dd>A PRD, TRD, and ordered vertical slices on the case board.</dd>
+            <dt>Writes</dt><dd>The vault board.</dd>
+            <dt>Limits</dt><dd>Measures scope first; an overlarge request gets a proposed cut. It does not create a ticket or write code.</dd>
+            <dt>Human step</dt><dd>Resolve the proposed scope or product decision when the gate asks.</dd>
+            <dt>Handoff</dt><dd>Pass the board to <code>issue</code> to draft the ticket.</dd>
+          </dl>
+        </div>
+
+        <div class="verb" id="v-issue">
+          <h3><code>issue</code> <a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/issue/SKILL.md" style="font-size:.78rem;font-weight:500">SKILL.md ↗</a></h3>
+          <p><strong>Use when:</strong> a request, finding, or refined plan should become a well-scoped tracker issue.</p>
+          <pre><code>/flux:issue "In the billing repo, fix rounding differences between displayed and charged totals"</code></pre>
+          <dl>
+            <dt>Receives</dt><dd>Free text, Slack thread, PR, or an existing exploration board.</dd>
+            <dt>Produces</dt><dd>A code-grounded issue draft with linked evidence, type, labels, and acceptance criteria.</dd>
+            <dt>Writes</dt><dd>The vault board; Linear only after approval.</dd>
+            <dt>Limits</dt><dd>Does not change code or post to Slack or GitHub. Without an approved creation gate, no tracker issue is created.</dd>
+            <dt>Human step</dt><dd>Review the candidate and approve the Linear creation gate.</dd>
+            <dt>Handoff</dt><dd>Give the new ticket and repo to <code>build</code>.</dd>
+          </dl>
+        </div>
+
+        <div class="verb" id="v-build">
+          <h3><code>build</code> <a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/build/SKILL.md" style="font-size:.78rem;font-weight:500">SKILL.md ↗</a></h3>
+          <p><strong>Use when:</strong> a ticket or bounded task is ready for implementation in a known repo.</p>
+          <pre><code>/flux:build flux LAB-142</code></pre>
+          <dl>
+            <dt>Receives</dt><dd>A repo and Linear ticket or task description.</dd>
+            <dt>Produces</dt><dd>Implementation and a draft pull request through the repo's native, declared, or autonomous engine.</dd>
+            <dt>Writes</dt><dd>A dedicated worktree and branch, then the remote PR.</dd>
+            <dt>Limits</dt><dd>Measures scope before dispatch; may offer a cut. Does not merge or run cloud CI.</dd>
+            <dt>Human step</dt><dd>Choose a scope cut when asked; review the PR draft.</dd>
+            <dt>Handoff</dt><dd>Pass the PR URL to <code>review</code> or <code>peek</code>.</dd>
+          </dl>
+        </div>
+
+        <div class="verb" id="v-peek">
+          <h3><code>peek</code> <a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/peek/SKILL.md" style="font-size:.78rem;font-weight:500">SKILL.md ↗</a></h3>
+          <p><strong>Use when:</strong> you want a quick opinion on a diff or document and will decide what to do next.</p>
+          <pre><code>/flux:peek 8249</code></pre>
+          <dl>
+            <dt>Receives</dt><dd>The working tree, branch, commit range, PR number or URL, document URL, path, or text.</dd>
+            <dt>Produces</dt><dd>A short read-only report in chat.</dd>
+            <dt>Writes</dt><dd>Nothing by default; <code>--save</code> can add the result to a board.</dd>
+            <dt>Limits</dt><dd>Runs only the holistic reviewer. It does not post, apply fixes, or replace a formal review.</dd>
+            <dt>Human step</dt><dd>Decide whether to act on the report or request a formal review.</dd>
+            <dt>Handoff</dt><dd>Use <code>review</code> for a formal review, or <code>iterate</code> to handle an existing PR's threads.</dd>
+          </dl>
+        </div>
+
+        <div class="verb" id="v-review">
+          <h3><code>review</code> <a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/review/SKILL.md" style="font-size:.78rem;font-weight:500">SKILL.md ↗</a></h3>
+          <p><strong>Use when:</strong> you need a formal review of a PR or document with findings reconciled across the available reviewers.</p>
+          <pre><code>/flux:review https://github.com/acme/billing/pull/8249</code></pre>
+          <dl>
+            <dt>Receives</dt><dd>A PR, branch, diff, document URL, or local path.</dd>
+            <dt>Produces</dt><dd>Findings with file and line evidence, a review decision, and a vault record.</dd>
+            <dt>Writes</dt><dd>The vault board; GitHub only after a posting or apply gate is approved.</dd>
+            <dt>Limits</dt><dd>Does not merge. A formal review is distinct from the quick chat-only <code>peek</code>.</dd>
+            <dt>Human step</dt><dd>Choose whether to post findings or apply changes when the action gate appears.</dd>
+            <dt>Handoff</dt><dd>Pass the PR to <code>iterate</code> to close open threads.</dd>
+          </dl>
+        </div>
+
+        <div class="verb" id="v-iterate">
+          <h3><code>iterate</code> <a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/iterate/SKILL.md" style="font-size:.78rem;font-weight:500">SKILL.md ↗</a></h3>
+          <p><strong>Use when:</strong> one PR has review threads, requested fixes, or CI and bot rounds to settle.</p>
+          <pre><code>/flux:iterate 8249 --once</code></pre>
+          <dl>
+            <dt>Receives</dt><dd>One PR number or URL; the current branch PR can also be inferred.</dd>
+            <dt>Produces</dt><dd>Verified thread replies, fixes, commits and pushes on an owned PR, plus CI follow-up and a board.</dd>
+            <dt>Writes</dt><dd>A dedicated worktree for the PR, and GitHub on the PR branch when allowed.</dd>
+            <dt>Limits</dt><dd>Never approves or merges. Semantic conflicts and threads marked for discussion wait for a person; third-party PRs default to no push.</dd>
+            <dt>Human step</dt><dd>Resolve semantic conflicts or discussion threads when the gate asks.</dd>
+            <dt>Handoff</dt><dd>Use <code>land</code> when this PR is part of a multi-PR delivery; otherwise a person merges.</dd>
+          </dl>
+        </div>
+
+        <div class="verb" id="v-land">
+          <h3><code>land</code> <a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/land/SKILL.md" style="font-size:.78rem;font-weight:500">SKILL.md ↗</a></h3>
+          <p><strong>Use when:</strong> one delivery spans several PRs and the dependencies determine a safe merge order.</p>
+          <pre><code>/flux:land ENG-4335 ENG-4262 --once</code></pre>
+          <dl>
+            <dt>Receives</dt><dd>A Linear issue, one or more issues, or an explicit set of PR URLs.</dd>
+            <dt>Produces</dt><dd>A dependency order, regression verdicts, a delivery board, and a go/no-go.</dd>
+            <dt>Writes</dt><dd>The delivery board; delegates PR work to <code>iterate</code> in each PR's worktree.</dd>
+            <dt>Limits</dt><dd>Assumes PRs already exist. Never creates PRs, approves, or merges them.</dd>
+            <dt>Human step</dt><dd>Review the go/no-go and perform the merge yourself.</dd>
+            <dt>Handoff</dt><dd>After the human merge, use <code>reply</code> to communicate the result if needed.</dd>
+          </dl>
+        </div>
+
+        <div class="verb" id="v-chain">
+          <h3><code>chain</code> <a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/chain/SKILL.md" style="font-size:.78rem;font-weight:500">SKILL.md ↗</a></h3>
+          <p><strong>Use when:</strong> you want Flux to validate a sequence and pass an artifact reference between its verbs.</p>
+          <pre><code>/flux:chain review&gt;iterate 8249 --once</code></pre>
+          <dl>
+            <dt>Receives</dt><dd>Two or more legal verb names joined by <code>&gt;</code>, an input for the first verb, and supported flags.</dd>
+            <dt>Produces</dt><dd>A validated baton and, for the one executable chain, the outputs of its component verbs.</dd>
+            <dt>Writes</dt><dd>No separate artifact; each verb writes according to its own contract.</dd>
+            <dt>Limits</dt><dd>Only <code>review&gt;iterate</code> executes today. Other legal chains show a plan and stop. The CLI does not parse chains.</dd>
+            <dt>Human step</dt><dd>Every component keeps its own gates; chain is not an approval bypass. Current Codex cannot dispatch the executable chain.</dd>
+            <dt>Handoff</dt><dd>Use a legal executable chain when the harness supports it; otherwise invoke the next verb explicitly with the artifact path or URL.</dd>
+          </dl>
+        </div>
+
+        <div class="verb" id="v-reply">
+          <h3><code>reply</code> <a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/reply/SKILL.md" style="font-size:.78rem;font-weight:500">SKILL.md ↗</a></h3>
+          <p><strong>Use when:</strong> a work case needs a code-grounded update or answer in Slack and may move across threads or DMs.</p>
+          <pre><code>/flux:reply responder https://acme.slack.com/archives/C0123/p1720012800123456 --once</code></pre>
+          <dl>
+            <dt>Receives</dt><dd>A Slack permalink and an intent; can follow one case across multiple surfaces.</dd>
+            <dt>Produces</dt><dd>A verified reply draft and a live case board.</dd>
+            <dt>Writes</dt><dd>The vault board; a Slack draft only after you choose to save it.</dd>
+            <dt>Limits</dt><dd>Never sends a message. A permalink is required unless the profile has a Slack alias directory.</dd>
+            <dt>Human step</dt><dd>Review the preview and choose whether to save the draft.</dd>
+            <dt>Handoff</dt><dd>Use <code>issue</code> when the case creates work, or <code>land</code> when tracking a delivery.</dd>
+          </dl>
+        </div>
+
+        <div class="verb" id="v-equip">
+          <h3><code>equip</code> <a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/equip/SKILL.md" style="font-size:.78rem;font-weight:500">SKILL.md ↗</a></h3>
+          <p><strong>Use when:</strong> a repo is missing an execution engine, a local specialist suite, or an exposed L3 reviewer.</p>
+          <pre><code>/flux:equip billing --dry</code></pre>
+          <dl>
+            <dt>Receives</dt><dd>A repo and optional layer flags such as <code>--engine-only</code>, <code>--agents-only</code>, or <code>--expose-l3</code>.</dd>
+            <dt>Produces</dt><dd>Only the missing engine or specialist setup, authored from the repo's real conventions.</dd>
+            <dt>Writes</dt><dd>An approved destination outside the target checkout; manifest changes require a separate gate.</dd>
+            <dt>Limits</dt><dd>Does not overwrite existing files, write inside the repo, or execute the repo's task.</dd>
+            <dt>Human step</dt><dd>Approve the scope, destination, and any manifest write before it happens.</dd>
+            <dt>Handoff</dt><dd>Use <code>build</code> for waiting work, or return to <code>review</code> once the setup is ready.</dd>
+          </dl>
+        </div>
+
+        <div class="verb" id="v-map">
+          <h3><code>map</code> <a href="https://github.com/grippado/flux/blob/main/plugins/flux/skills/map/SKILL.md" style="font-size:.78rem;font-weight:500">SKILL.md ↗</a></h3>
+          <p><strong>Use when:</strong> you need to see what Flux has installed on this machine and which repos are missing a layer.</p>
+          <pre><code>/flux:map --repo billing --dry</code></pre>
+          <dl>
+            <dt>Receives</dt><dd>The machine, optionally narrowed to one repo with <code>--repo</code>.</dd>
+            <dt>Produces</dt><dd>An inventory, changes since the prior run, and an integrity report.</dd>
+            <dt>Writes</dt><dd>The machine's Flux agents index after its write gate; accepted repairs are dispatched to <code>equip</code>.</dd>
+            <dt>Limits</dt><dd>Never writes inside a checkout or repairs a repo directly.</dd>
+            <dt>Human step</dt><dd>Approve the index write and any proposed <code>equip</code> repair separately.</dd>
+            <dt>Handoff</dt><dd>Use <code>equip</code> for an accepted setup repair, then the verb needed for the actual work.</dd>
+          </dl>
+        </div>
       </article>
     </div>
   </main>
