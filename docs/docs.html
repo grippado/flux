@@ -24,18 +24,36 @@
     .verb{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:22px 24px;margin:18px 0}.verb h3{margin:0 0 8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.verb h3 code{background:none;border:0;padding:0;font-size:1.05rem}.verb .tag{font-size:.6rem}.verb dl{display:grid;grid-template-columns:110px 1fr;gap:6px 14px;font-size:.82rem;margin:14px 0 0;padding-top:14px;border-top:1px solid var(--line)}.verb dt{color:var(--violet);font-weight:700}.verb dd{margin:0;color:var(--muted)}.verb.todo{border-style:dashed;opacity:.75}
     .tag{font-size:.62rem;text-transform:uppercase;letter-spacing:.12em;font-weight:800;padding:3px 7px;border-radius:6px;border:1px solid var(--line);color:var(--muted)}.tag.setup{border-color:var(--violet);color:var(--violet)}.tag.optional{border-style:dashed;border-color:var(--violet);color:var(--violet)}.tag.draft{border-color:var(--green);color:var(--green)}
     .docs-hero{padding:56px 0 0}.docs-hero .lede{max-width:640px}
+    .site-header .header-actions{padding-right:8px}
+    .header-actions .language-select{height:32px;padding:0 10px 0 7px;border:1px solid var(--line);background:var(--bg-raised);color:var(--text);border-radius:4px;font:11px var(--mono)}
+    @media(max-width:760px){.language-select{height:30px}}
     @media(max-width:900px){.docs{grid-template-columns:1fr;gap:30px}.docs-nav{position:static;display:flex;flex-wrap:wrap;gap:0 18px}.docs-nav .eyebrow{flex-basis:100%;margin:0 0 4px}.docs-nav ul{display:flex;flex-wrap:wrap;gap:0 8px;width:100%;margin:0 0 12px}.lens{grid-template-columns:1fr}.verb dl{grid-template-columns:1fr}}
   </style>
 </head>
 <body>
   <header class="site-header">
     <a class="brand" href="index.html" aria-label="Flux home"><span class="flux-mark" aria-hidden="true"></span><span>flux</span></a>
-    <nav aria-label="Main navigation">
+    <nav class="nav-desktop" aria-label="Main navigation">
       <a href="index.html#install">Install</a>
       <a href="docs.html" style="color:var(--ink)">Docs</a>
       <a href="index.html#contribute">Contribute</a>
     </nav>
+    <details class="nav-mobile" id="docs-menu">
+      <summary aria-label="Menu">Menu</summary>
+      <nav aria-label="Main navigation">
+        <a href="index.html#install">Install</a>
+        <a href="docs.html">Docs</a>
+        <a href="index.html#contribute">Contribute</a>
+      </nav>
+    </details>
     <div class="header-actions">
+      <label class="sr-only" id="language-label" for="language">Language</label>
+      <select class="language-select" id="language" aria-labelledby="language-label" aria-label="Language">
+        <option value="en">EN</option>
+        <option value="pt">PT</option>
+        <option value="es">ES</option>
+        <option value="de">DE</option>
+      </select>
       <button id="theme" class="icon-button" type="button" aria-label="Toggle color theme">☼</button>
     </div>
   </header>
@@ -573,6 +591,7 @@ Host production
   </main>
 
   <footer class="site-footer wrap"><span class="footer-brand"><span class="flux-glyph" aria-hidden="true"></span>© 2026 Flux · MIT</span><span>Made for the work between idea and merge.</span><a href="https://github.com/grippado/flux">GitHub ↗</a></footer>
+  <script src="docs-i18n.js"></script>
   <script>
     const theme=document.getElementById('theme');
     function setTheme(v){document.documentElement.dataset.theme=v;theme.textContent=v==='dark'?'☼':'◐';try{localStorage.setItem('flux-theme',v)}catch{}}
