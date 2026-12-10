@@ -29,25 +29,26 @@ por PR) é o que transforma uma operação de segundos numa de dezenas de minuto
   da pilha defasada (abaixo) dispara a propagação daquela pilha.
 - **Uma tentativa por par de SHAs.** Se a propagação de uma aresta terminou sem publicá-la (bloqueio,
   abort, folha vermelha), o elo guarda os tips remotos de pai e filho de depois da
-  rodada, e não redespacha aquela aresta enquanto os dois forem os mesmos. A reentrada pelo
-  `ScheduleWakeup` do watch, que repete o mesmo input (inclusive o gatilho explícito), não libera
-  nada quando o id da invocação a distingue (abaixo). É a regra "uma tentativa por SHA da base" da seção 5 do
+  rodada, e não redespacha aquela aresta enquanto os dois forem os mesmos. A reentrada do watch, que
+  repete o mesmo input (inclusive o gatilho explícito), não libera nada: o elo a reconhece como
+  reentrada (abaixo). É a regra "uma tentativa por SHA da base" da seção 5 do
   `merge-conflict-gate.md`, aplicada à aresta, mas a chave é o par `{paiSha, filhoSha}`, não o SHA
-  da base. Lease recusado **não** consome a
+  da base. Lease recusado e análise obsoleta (seção 4) **não** consomem a
   tentativa, como no gate: quem andou foi a branch, e a próxima rodada tenta de novo depois do
   refetch. No `flux:land`, o campo é `restackAttemptedAt`.
-- **Zerar a guarda: só uma invocação nova do usuário.** Junto com a guarda, o elo grava o id da
-  invocação que a gravou, e o gatilho explícito só zera a guarda da pilha quando a invocação atual é
-  diferente dessa. O id é o `lastInvocationId` do estado do elo, gravado no início de cada passada, e
-  vem da mesma fonte que o preflight usa para o run (`${FLUX_ROOT}/shared/preflight.md`, Passo
-  1a-run): `LAUNCHER_RUN_ID`, senão `SESSION_ID`. Sem nenhum dos dois, não há id: a guarda **não é
-  zerada** pelo gatilho explícito, porque a reentrada pelo `ScheduleWakeup` não se distinguiria de uma
-  invocação nova e o `--restack` repetido pelo watch repropagaria a pilha a cada tick. Nesse caso só
-  um tip remoto novo libera a aresta, e o painel diz isso. Com id, zerar é o caminho
-  para pedir nova tentativa depois de um destravamento manual que não muda tip remoto (limpar
-  `worktree-retida`, publicar à mão), sem empurrar commit artificial. Como o id é o da sessão,
-  repetir o gatilho explícito na mesma sessão não zera a guarda: o destrave pede uma invocação de
-  outra sessão ou de outro run do lançador.
+- **Zerar a guarda: só uma invocação manual com o gatilho explícito.** O elo distingue as duas
+  origens por um marcador próprio, sem depender de id de sessão do harness: ao reagendar o watch, ele
+  acrescenta ao input repetido um marcador interno com o id da invocação que o agendou. Invocação
+  **sem** o marcador é manual (do usuário ou de outro elo): ganha id novo, gravado no estado do elo, e,
+  se traz o gatilho explícito, zera a guarda de todas as PRs da entrega antes de detectar. Invocação
+  **com** o marcador é reentrada e nunca zera; se o id do marcador não é o último gravado, outra
+  invocação assumiu o watch, e a reentrada é obsoleta: não escreve nada e encerra sem reagendar.
+  Zerar é o caminho para pedir nova tentativa depois de um destravamento manual que não muda tip
+  remoto (limpar `worktree-retida`, publicar à mão), sem empurrar commit artificial, e vale em
+  qualquer harness em que o elo roda e na mesma sessão: repetir o gatilho explícito à mão zera de novo. Modo de falha
+  conhecido: se o marcador se perder na reentrada, ela parece manual; só zera se trouxer o gatilho
+  explícito, e aí repropaga a pilha uma vez antes de a guarda voltar a valer. A mecânica (nome do
+  marcador, script que cunha o id e grava o estado) é do elo; no `flux:land`, fase 4a.
 - **Sem despacho possível**, porque o `FLUX_CMD` não é utilizável (`UNAVAILABLE`, o caso do Codex)
   ou porque não há como despachar subagente: a defasagem é só **reportada** como `pilha defasada`, a
   PR de cima entra em `hold` e nada é reescrito. Nunca propagar na main como consolo (seção 7). O elo
@@ -176,9 +177,18 @@ git -C "$WORKTREE_FILHO" rebase --onto "$NOVO_PAI" "${STACKED[$FILHO]}" "$FILHO"
   compartilhados entre as worktrees do repo), `origin/$PAI` quando não foi, e `origin/$DEFAULT`
   quando o pai foi mergeado por squash ou rebase-merge. O SHA completo dele
   (`git rev-parse "$NOVO_PAI"`, no momento do rebase) vai no retorno como `stackedOn` (seção 7).
-- Conflito durante o rebase: classificar pela seção 2 do `merge-conflict-gate.md`. Mecânico, resolver
-  e `rebase --continue`. Semântico ou maior que o previsto: `rebase --abort` **naquela** branch, e a
-  propagação para ali. As branches de baixo, já reescritas localmente, ficam `retida`: o topo não foi
+- Conflito durante o rebase: o executor é o consumidor da seção 2 do `merge-conflict-gate.md`, sem
+  regra própria. Consulta os specialists read-only pelo "Modo de assessoria de conflito" de
+  `${FLUX_ROOT}/shared/review-agents.md` (`purpose: merge-conflict`), com `CONFLICT_FILES`, o contexto
+  dos dois lados e, por aresta, `BASE_SHA` = `git rev-parse "$NOVO_PAI"` no momento do rebase (pode
+  ser ref local reescrita nesta rodada) e `PR_SHA` = `LEASE[$FILHO]` (seção 3). Pareceres, fallback
+  genérico e quando cair nele são os da seção 2 do gate; a pilha só acrescenta duas causas de
+  fallback, o `--solo` do elo e não ter como despachar specialist, e o retorno diz a causa (seção 7). Antes de aplicar a síntese, a conferência de SHAs do item 3 da seção 4 do gate, com
+  `origin/$FILHO` no papel da branch e `NOVO_PAI` no da base: se algum dos dois mudou, não aplica,
+  `rebase --abort` naquela branch, e o motivo é `analise-obsoleta`, que não consome a tentativa
+  (como o lease recusado). Classificação final mecânica, resolver e `rebase --continue`. Semântica
+  (inclusive o fallback que continua incerto) ou maior que o previsto: `rebase --abort` **naquela**
+  branch, e a propagação para ali. As branches de baixo, já reescritas localmente, ficam `retida`: o topo não foi
   reescrito nem validado, então nada passou pela validação da seção 5 e nada pode ser publicado (é a
   seção 5 que as segura, não a 6, que trata de lease recusado depois de validar). Depois de um abort,
   nem a seção 5 nem a seção 6 rodam; as de cima não são tocadas.
@@ -263,12 +273,16 @@ Retorno (< 40 linhas, sem diff colado):
 - pilha: <owner/repo> #A -> #B -> #C (ordem topológica)
 - gatilho: <restack | defasada:<pai>-><filho> | mergeado:<pai>>
 - por branch, uma linha: <branch> · <publicada|retida|bloqueada|intocada> · <shaAntes>-><shaDepois> · stackedOn:<sha completo do NOVO_PAI, só em publicada | n/a> · base:<n/a|reapontada:<base>|falhou> · validacao:<ok|vermelho|nao-validada> · conflitos:<n/a|arquivo: decisão>
+- por branch com conflito, uma linha: <branch> · specialists:<lista|nenhum|falha> · classificacao:<mecanico|semantico|n/a> · baseSha:<sha completo|n/a> · prSha:<sha completo|n/a> · fallback:<n/a|<causa>>
 - topo: <branch> · gates <por gate: ok|vermelho|n/a>
-- bloqueios: <lista curta com o motivo em grafia fixa (terceiro, coautorada, filho-fora-da-entrega, worktree-retida, tip-desconhecido, convencao-merge, sincronia, lease-recusado, abortado, semantico), ou nenhum>
+- bloqueios: <lista curta com o motivo em grafia fixa (terceiro, coautorada, filho-fora-da-entrega, worktree-retida, tip-desconhecido, convencao-merge, sincronia, lease-recusado, analise-obsoleta, abortado, semantico), ou nenhum>
 ```
 
-O relato substitui a pergunta, como no gate de conflito: SHA antes e depois, e a validação de cada
-branch, vão para o board pelo escritor único. Force-push em cadeia sem esse rastro é o que torna a
+O relato substitui a pergunta, como no gate de conflito: SHA antes e depois, a validação de cada
+branch e, em cada conflito, a consulta aos specialists (pela regra de Timeline da seção 7 do
+`merge-conflict-gate.md`, com `baseSha` e `prSha` da linha de conflito), vão para o board pelo
+escritor único. Aqui o registro da consulta sai depois do retorno do executor, não antes do despacho
+como no gate, porque é o executor quem consulta. Force-push em cadeia sem esse rastro é o que torna a
 autorização perigosa.
 
 **Iterate de PR filha: quando leva `--no-rebase`.** Fonte única desta regra; o

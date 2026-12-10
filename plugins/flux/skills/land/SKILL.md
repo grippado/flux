@@ -58,9 +58,9 @@ nome do elo na primeira linha usa `${FLUX_CMD}` já substituído (`/flux:land` n
 | `/flux:land ENG-4335 ENG-4262 ENG-4261` | Múltiplas issues, entrega agregada |
 | `/flux:land <url-pr> <url-pr> ...` | Conjunto explícito de PRs (quando o naming não ajuda) |
 | `/flux:land ... --once` | Uma passada só (desliga o watch consolidado) |
-| `/flux:land ... --solo` | Pula os specialists de regressão; roda só o holístico |
+| `/flux:land ... --solo` | Pula os specialists de regressão e a consulta de conflito da propagação em pilha; roda só o holístico, e o conflito da propagação usa o fallback genérico do gate (fase 4a) |
 | `/flux:land ... --board <path>` | Assume/atualiza uma nota-board existente em vez de criar nova |
-| `/flux:land ... --restack` | Propaga agora, pela pilha inteira, o que mudou num slice (fase 4a) e segue o fluxo normal; com `--once`, propaga, relata e sai. Numa invocação nova (outra sessão ou outro run), zera a guarda de tentativa da pilha; a reentrada pelo watch não zera |
+| `/flux:land ... --restack` | Propaga agora, pela pilha inteira, o que mudou num slice (fase 4a) e segue o fluxo normal; com `--once`, propaga, relata e sai. Invocado à mão (sem o marcador interno `--wake`), zera a guarda de tentativa de todas as PRs da entrega, inclusive repetido na mesma sessão; a reentrada pelo watch não zera |
 | `/flux:land ... --no-restack` | Desliga a propagação em pilha: a defasagem é detectada e reportada no painel, a propagação não reescreve nenhuma branch, e o iterate da PR filha roda o gate normal (seção 7 do shared). Junto com `--restack`, vence `--no-restack` |
 
 > **Propagação em pilha é o default** (desliga com `--no-restack`): numa entrega empilhada, o land reescreve as branches de cima com `--force-with-lease` quando detecta um slice de baixo à frente delas, sem gate humano por branch (fase 4a). Invocar o land sem `--no-restack` é a autorização desse push.
@@ -68,6 +68,10 @@ nome do elo na primeira linha usa `${FLUX_CMD}` já substituído (`/flux:land` n
 > **Watch consolidado é o default** (desliga com `--once`). Após a 1ª passada, o comando fica vivo num único loop varrendo TODAS as PRs da entrega (CI + novas rodadas do bot), mantendo cada uma merge-ready e o board atualizado, até a entrega assentar. `--solo` vale em todas as rodadas.
 
 As flags podem aparecer em qualquer posição e combinadas.
+
+> **`--wake <id>` é marcador interno, não flag de uso.** Só o passo 7 do watch o acrescenta ao input
+> que reagenda; ele diz que a passada é reentrada, e não invocação manual (fase 4a, "Respeitar a guarda
+> de tentativa"). O parse o reconhece e o tira dos targets. Quem digita o land não o passa.
 
 ## Ordem de execução OBRIGATÓRIA (NÃO reordenar)
 
@@ -142,8 +146,8 @@ Se o `pwd` não estiver sob `WORKSPACE_ROOT`, avise para `cd` no workspace antes
 **Parse de flags:**
 
 ```bash
-ONCE=false; SOLO=false; BOARD=""; RESTACK=false; NO_RESTACK=false
-# separar targets (issues ou URLs de PR) das flags --once / --solo / --board / --restack / --no-restack
+ONCE=false; SOLO=false; BOARD=""; RESTACK=false; NO_RESTACK=false; WAKE=""
+# separar targets (issues ou URLs de PR) das flags --once / --solo / --board / --restack / --no-restack / --wake <id>
 ```
 
 ### 1. Descoberta das PRs
@@ -332,16 +336,31 @@ PR fica `CONFLICTING`, e um ajuste pedido no chat não gera thread. O protocolo 
   gravar o tip atual do pai, e no retorno de cada branch publicada (abaixo). É o limite do `--onto`
   (seção 3 do shared), e é o único jeito de propagar um pai que foi reescrito ou mergeado por squash
   sem depender do reflog do clone.
-- **Respeitar a guarda de tentativa** (`restackAttemptedAt`): regra, chave e reentrada pelo
-  `ScheduleWakeup` estão na seção "Quando aplicar" do shared. O que é do land: gravar
-  `lastInvocationId` no estado no início de toda passada, com a fonte que o shared define, e, quando
-  a passada traz `--restack` e o `lastInvocationId` atual é diferente do `invocationId` gravado na
-  guarda, zerar `restackAttemptedAt` das PRs daquela pilha antes de detectar. Reentrada pelo
-  `ScheduleWakeup` na mesma sessão tem o mesmo id e não zera; sem id nenhum, o `--restack` não zera a
-  guarda (shared, "Quando aplicar").
+- **Respeitar a guarda de tentativa** (`restackAttemptedAt`): regra, chave, reentrada e modo de
+  falha estão na seção "Quando aplicar" do shared. O que é do land é a mecânica do marcador. No início
+  de toda passada, antes de detectar, com `DELIVERY_STATE` = o arquivo de estado da fase 6:
+
+  ```bash
+  bash "${FLUX_ROOT}/scripts/land-invocation.sh" --state "$DELIVERY_STATE" \
+    ${WAKE:+--wake "$WAKE"} $([ "$RESTACK" = true ] && [ "$NO_RESTACK" = false ] && echo --restack)
+  ```
+
+  Sem `--wake`, a passada é manual: o script cunha o `lastInvocationId` novo, grava no estado e, com
+  `--restack`, zera `restackAttemptedAt` de todas as PRs da entrega (`reset=<n>` na saída). Com
+  `--wake`, o estado não muda; `stale=true` é a reentrada obsoleta do shared ("Quando aplicar"): o
+  land diz no chat que outra invocação assumiu o watch e encerra, sem gravar nada e sem reagendar. O
+  `id` da saída é o que o passo 7 do watch põe no `--wake`. Toda escrita posterior do land no estado
+  relê o `lastInvocationId` do arquivo imediatamente antes de gravar e o mantém, para não desfazer o
+  id que outra invocação cunhou nesse meio tempo. Um `--once` à mão durante um watch vivo cunha id
+  novo, então o próximo wake daquele watch sai obsoleto e encerra. **Saída diferente de `0`** (`2` sem
+  `jq`, `64` estado ilegível, `1` estado não gravável; a causa do token segue essa ordem): o land trata a passada como reentrada (não zera nada,
+  a guarda vale como está), o passo 7 reagenda sem `--wake`, e o banner leva
+  `marcador do land indisponivel (<causa>)` em `degradacoes:` (token em `${FLUX_ROOT}/shared/preflight.md`).
 - **Despachar um subagente por pilha**, não por PR. O prompt carrega a pilha em ordem, o `stackedOn`
-  de cada PR filha, o `retainedResolutionSha` de cada branch quando houver, o quality gate do repo e o
-  contrato de retorno da seção 7 do shared, literal. Durante a propagação, o land é a fonte do
+  de cada PR filha, o `retainedResolutionSha` de cada branch quando houver, o quality gate do repo, o
+  que a consulta de conflito da seção 4 do shared precisa para a descoberta de specialists de
+  `${FLUX_ROOT}/shared/review-agents.md` (o perfil do Step 0: `SPECIALISTS_ROOT`, `KITS_ROOT`, `KITS`,
+  e o checkout do repo), o `--solo` quando veio, e o contrato de retorno da seção 7 do shared, literal. Durante a propagação, o land é a fonte do
   `retainedResolutionSha` de cada PR da pilha: é o valor do estado dele que vai no prompt, e é ele
   quem o atualiza a partir do retorno.
 - **Pilhas de repos diferentes vão em paralelo**, num único bloco. No tick em que uma pilha propaga,
@@ -373,16 +392,22 @@ PR fica `CONFLICTING`, e um ajuste pedido no chat não gera thread. O protocolo 
     `abortedRewriteSha = shaDepois` e o iterate fica suspenso.
   - `intocada` e ainda defasada (a propagação parou abaixo dela): entra em **`hold`**, sem `go`.
   - `base:falhou`: o push vale, mas a PR entra em **`hold`** até a base ser reapontada.
+  - Linha de conflito: a consulta vai para a Timeline pela regra da seção 7 de
+    `${FLUX_ROOT}/shared/merge-conflict-gate.md` (specialists ou nenhum/falha, classificação, mais o
+    `baseSha` e o `prSha` da linha). Com `fallback:<causa>` em alguma linha, reemitir o banner completo
+    com `fallback generico no conflito (<causa>)` em `degradacoes:`, como o `flux:iterate` faz (token em
+    `${FLUX_ROOT}/shared/preflight.md`).
   - Em toda PR da pilha, `restackBlockedBy` = o bloqueio de pré-condição do retorno (`terceiro`,
     `coautorada`, `convencao-merge`, `tip-desconhecido` ou `filho-fora-da-entrega`, da lista
     `bloqueios:`), ou `null` quando o retorno não traz nenhum deles. É o que decide o `--no-rebase` do
     iterate da PR filha (seção 7 do shared).
 
   Se a pilha terminou com alguma aresta ainda defasada, gravar `restackAttemptedAt = {paiSha,
-  filhoSha, invocationId}` na PR filha de cada uma (`invocationId` = o `lastInvocationId` desta passada), com os tips remotos de **depois** da rodada (refetch). Lease
-  recusado não grava o campo: não consome a tentativa (seção "Quando aplicar" do shared). Com os
+  filhoSha, invocationId}` na PR filha de cada uma (`invocationId` = o `id` que o `land-invocation.sh` devolveu nesta passada), com os tips remotos de **depois** da rodada (refetch). Lease
+  recusado e `analise-obsoleta` não gravam o campo: não consomem a tentativa (seção "Quando aplicar" do shared). Com os
   de antes, uma publicação parcial mudaria o pai e dispararia mais uma rodada idêntica. O evento
-  entra na Timeline com o tipo `conflito` quando houve conflito resolvido, senão `push`.
+  entra na Timeline com o tipo `push`; cada conflito, com o tipo `conflito`, pela seção 7 do
+  `${FLUX_ROOT}/shared/merge-conflict-gate.md` (linha de conflito, acima).
 - **Go/no-go**: uma branch `nao-validada` pode receber `go` (seção 5 de `${FLUX_ROOT}/shared/stack-propagation.md`:
   só o topo é validado), mas o go/no-go diz por nome quais branches subiram sem gate próprio. Com o topo `n/a`,
   diz também, por nome, que aquela pilha subiu sem nenhuma validação executada. Com várias folhas,
@@ -494,7 +519,8 @@ Cada **tick**:
 4. Se algum head/base mudou → recomputar ordem/regressão afetada (fases 2–3) só do que mudou.
 5. Recomputar as métricas do painel e mandar o **delta do tick ao board-keeper** por `SendMessage` (contrato do delta em `fanout-discipline.md`); é ele que atualiza o **painel no topo do board** + próximo movimento + go/no-go. A main não relê o board nem o reescreve. **Rolar o carimbo de data em TODO tick** (mesmo tick sem mudança): frontmatter `updated:` e o `**Agora:**` do TL;DR, com a mesma leitura de `date`. Atualizar o estado (`lastTickAt`).
 6. **Se este tick teve algo substantivo** (PR nova, PR mergeada, rodada fechada, conflito resolvido, mudança de CI relevante), acrescentar linha na **Timeline**, com o detalhe na seção da PR. Tick sem novidade não gera linha.
-7. Reagendar com `ScheduleWakeup` (mesmo input do comando), cadência pelo agregado:
+7. Reagendar com `ScheduleWakeup` (mesmo input do comando, sem um `--wake` anterior, mais
+   `--wake <id>` com o `id` que o `land-invocation.sh` devolveu nesta passada; fase 4a), cadência pelo agregado:
    - Qualquer PR com **CI rodando** ou **rodada recém-fechada** → **270s**.
    - Todas verdes + zero threads (quiet) → **1200s**.
    - Propagação em pilha recém-publicada → **270s** (o CI das branches reescritas está rodando).

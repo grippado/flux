@@ -494,6 +494,7 @@ Quando um verbo precisa de lógica determinística que não cabe em Markdown (po
 - **Exemplo mínimo:** [`plugins/flux/scripts/example.sh`](plugins/flux/scripts/example.sh) (exige `jq`).
 - **Writer do run:** [`plugins/flux/scripts/run.sh`](plugins/flux/scripts/run.sh) (bash e utilitários POSIX, mais `iconv`; sem `jq` nem `git`; por isso não entra no `requires:`, ver [`run.md`](plugins/flux/shared/run.md)) é o único que grava o `~/.flux/runs/<run_id>/`; a CLI e as skills só o chamam. O contrato está em [`shared/run.md`](plugins/flux/shared/run.md) e o teste em [`scripts/test-run.sh`](scripts/test-run.sh).
 - **Gate de polling do watch:** [`plugins/flux/scripts/iterate-watch-gate.sh`](plugins/flux/scripts/iterate-watch-gate.sh) (exige `gh` e `jq`) faz fora da LLM o poll da PR e só sai quando há algo a fazer; o contrato de argumentos, eventos e códigos de saída está em `--help`. É lançado pelo watch do `flux:iterate`.
+- **Marcador de invocação do land:** [`plugins/flux/scripts/land-invocation.sh`](plugins/flux/scripts/land-invocation.sh) (exige `jq`) separa a invocação manual do `flux:land` da reentrada do watch (`--wake`), cunha o id da invocação e zera a guarda de propagação em pilha só na manual com `--restack`; contrato em `--help`, teste em [`scripts/test-land-invocation.sh`](scripts/test-land-invocation.sh).
 
 Propostas de tradução, novos comandos, agents, melhorias de acessibilidade, integrações e novos
 engines/harnesses são bem-vindas. Antes de implementar uma mudança transversal, abra uma [RFC](.github/ISSUE_TEMPLATE/rfc-harness.md)
@@ -526,6 +527,7 @@ scripts/check-agents-hash.sh          # receita do hash do conjunto de agents no
 shellcheck plugins/flux/scripts/*.sh  # recomendado ao tocar em scripts (ver "Scripts auxiliares")
 scripts/test-iterate-watch-gate.sh    # ao tocar em iterate-watch-gate.sh: gh e sleep falsos, sem rede e sem espera
 scripts/test-run.sh                   # writer do run (run.sh): schema, permissões, recusa de path absoluto; roda em CI
+scripts/test-land-invocation.sh       # marcador de invocação do land: manual, wake e wake obsoleto, sem id de sessão; roda em CI
 (cd cli && bun test)                  # CLI, inclusive a paridade entre VERB_REQUIREMENTS e o requires: do review; roda em CI
 ```
 
