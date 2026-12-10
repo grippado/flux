@@ -135,7 +135,7 @@
           </div>
           <div class="workflow-bottom">
             <div><span class="mono-label" data-i18n="chainTodayLabel">CHAIN TODAY</span><p><code>review&gt;iterate</code></p></div>
-            <p data-i18n="chainTodayBody">The current chain skill runs only this sequence. It does not run the planned prospect-to-iterate workflow.</p>
+            <p data-i18n="chainTodayBody">The current chain skill runs only review>iterate.</p>
           </div>
         </div>
 
@@ -147,17 +147,16 @@
         </div>
 
         <article class="prospect-state">
-          <div class="prospect-state-meta"><span class="mono-label" data-i18n="prospectEyebrow">OPTIONAL STARTER</span><span class="status-draft" data-i18n="prospectStatus">PR #123 · DRAFT</span></div>
+          <div class="prospect-state-meta"><span class="mono-label" data-i18n="prospectEyebrow">OPTIONAL STARTER</span><span class="status-available" data-i18n="prospectStatus">AVAILABLE TODAY</span></div>
           <div class="prospect-state-main">
             <h3><code>prospect</code></h3>
-            <p data-i18n="prospectDescription">Starts from an idea, Slack permalink, PR, or ticket and saves a pre-brief with context, sources, and open gaps. The PR is still in draft; this command is not available yet.</p>
+            <p data-i18n="prospectDescription">Available in the current distribution, prospect organizes an idea or existing references into a pre-briefing with context, sources, and open questions.</p>
           </div>
           <dl class="prospect-contract">
-            <div><dt data-i18n="prospectInputLabel">INPUT</dt><dd data-i18n="prospectInput">Idea, Slack permalink, PR, or ticket.</dd></div>
-            <div><dt data-i18n="prospectOutputLabel">OUTPUT</dt><dd data-i18n="prospectOutput">A structured pre-brief and its vault path. No PRD, TRD, plan, issue, or repo changes.</dd></div>
-            <div><dt data-i18n="prospectHandoffLabel">HANDOFF</dt><dd data-i18n="prospectHandoff">Pass the path manually to `refine`, or skip prospect and use `refine` directly.</dd></div>
+            <div><dt data-i18n="prospectInputLabel">INPUT</dt><dd data-i18n="prospectInput">Idea, Slack conversation or permalink, PR, or ticket.</dd></div>
+            <div><dt data-i18n="prospectOutputLabel">OUTPUT</dt><dd data-i18n="prospectOutput">A structured pre-briefing on the shared board and its path. No PRD, TRD, issue, or code is created.</dd></div>
+            <div><dt data-i18n="prospectHandoffLabel">HANDOFF</dt><dd data-i18n="prospectHandoff">Pass the board path manually to refine, or start directly with refine.</dd></div>
           </dl>
-          <p class="prospect-availability" data-i18n="prospectAvailability">Availability follows merge and distribution of PR #123.</p>
         </article>
       </div>
     </section>
