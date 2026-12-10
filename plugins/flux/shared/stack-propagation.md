@@ -244,7 +244,7 @@ todos os tips antes de reescrever o primeiro. Fora isso, rejeição e retenção
   propaga, sem a flag dele que desliga a propagação, **é** a autorização, sem gate humano por branch.
   O nome dessa flag é do elo (no `flux:land`, `--no-restack`); com ela, a defasagem é só reportada.
 
-> **Exceção ao item 5 da seção 4 do gate** ("para sem pushar"). Aqui o push em cadeia é do
+> **Exceção ao item 6 da seção 4 do gate** ("para sem pushar"). Aqui o push em cadeia é do
 > executor, não do elo: a ordem de baixo para cima e a parada no primeiro lease recusado precisam
 > acontecer dentro da mesma unidade, entre um push e o seguinte. Devolver o push ao elo exigiria um
 > ida e volta por branch e abriria a janela de um topo publicado sobre um meio que não subiu.

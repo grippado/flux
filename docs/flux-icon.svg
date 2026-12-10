@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">Flux</title>
+  <rect width="256" height="256" rx="56" fill="#09070D" />
+  <circle cx="114" cy="118" r="64" fill="none" stroke="#A976D3" stroke-width="16" />
+  <circle cx="186" cy="182" r="20" fill="#A976D3" />
+</svg>

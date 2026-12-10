@@ -1,23 +1,23 @@
 {
   "latest": {
-    "version": "1.55.6",
-    "tag": "v1.55.6",
-    "published_at": "2026-11-26T17:49:28Z",
-    "html_url": "https://github.com/grippado/flux/releases/tag/v1.55.6",
+    "version": "1.56.1",
+    "tag": "v1.56.1",
+    "published_at": "2026-12-10T03:43:31Z",
+    "html_url": "https://github.com/grippado/flux/releases/tag/v1.56.1",
     "summary": {
-      "en": "Single recipe for the agent set hash in review-agents.md 1b, derived from the canonical find -L discovery, with a CI canary and a symlink test.",
-      "pt": "Receita única do hash do conjunto de agents no 1b do review-agents.md, derivada da descoberta canônica find -L, com canário no CI e teste de symlink."
+      "en": "New flux:prospect verb gathers code, sources and sent web links into a pre-briefing that flux:refine inherits.",
+      "pt": "Novo verbo flux:prospect junta código, fontes e links web enviados num pré-briefing que o flux:refine herda."
     },
     "changelog_source": "tag_message"
   },
   "previous": {
-    "version": "1.55.5",
-    "tag": "v1.55.5",
-    "published_at": "2026-11-26T12:11:00Z",
-    "html_url": "https://github.com/grippado/flux/releases/tag/v1.55.5",
+    "version": "1.56.0",
+    "tag": "v1.56.0",
+    "published_at": "2026-12-04T13:33:34Z",
+    "html_url": "https://github.com/grippado/flux/releases/tag/v1.56.0",
     "summary": {
-      "en": "Leaner refine skill (21% smaller), closing the LAB-437 slimming pass over the five largest skills.",
-      "pt": "Skill refine mais enxuto (21% menor), fechando a LAB-437 de enxugamento dos cinco maiores skills."
+      "en": "flux:equip --l3-pr proposes a draft PR for explicitly read-only L3 agents, with separate write and publish approvals.",
+      "pt": "flux:equip --l3-pr prepara uma PR draft para agents L3 explicitamente read-only, com aprovações separadas para escrita e publicação."
     },
     "changelog_source": "tag_message"
   },
