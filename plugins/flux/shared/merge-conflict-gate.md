@@ -68,6 +68,8 @@ Medir a extensão antes de decidir qualquer coisa (barato, e não abre o repo no
 ```bash
 git -C "$REPO_PATH" fetch origin "$BASE" "$BRANCH" -q
 git -C "$REPO_PATH" rev-list --left-right --count "origin/$BASE...origin/$BRANCH"   # <atrás>	<à frente>
+BASE_SHA=$(git -C "$REPO_PATH" rev-parse "origin/$BASE")
+PR_SHA=$(git -C "$REPO_PATH" rev-parse "origin/$BRANCH")
 git -C "$REPO_PATH" merge-tree --write-tree --name-only "origin/$BASE" "origin/$BRANCH" 2>&1 | tail -20
 ```
 
@@ -78,6 +80,20 @@ seguidos das mensagens `CONFLICT (...)`. Quem parseia esperando só filenames en
 fosse um arquivo conflitante.
 
 ## 2. Classificação (decide se pode resolver sozinho)
+
+Antes da classificação final, o consumidor consulta os specialists read-only que cobrem os arquivos
+conflitantes pelo modo de assessoria de `${FLUX_ROOT}/shared/review-agents.md`. Passa `BASE_SHA`,
+`PR_SHA`, `CONFLICT_FILES` e o contexto dos dois lados. O shared define a descoberta, a invocabilidade
+e o filtro por escopo; não duplicar essa mecânica aqui. Cada specialist devolve sua classificação e
+proposta por arquivo, sem editar a branch.
+
+Usar os pareceres como evidência junto da régua abaixo, não como autorização de escrita. Uma
+classificação semântica explícita mantém o bloqueio e pede a escolha humana; specialists podem
+explicar as alternativas, mas não escolher entre intenções. Sem specialist aplicável, em caso de falha,
+incerteza, propostas incompatíveis ou proposta que não possa ser validada com segurança, o executor
+único usa o fallback genérico já previsto pelo gate, com os mesmos SHAs, arquivos e contexto. O
+fallback também aplica esta classificação e, se continuar incerto ou sem proposta segura, mantém o
+bloqueio humano.
 
 Mesma régua da triagem de CI: o que é atribuível e mecânico, o flow resolve; o que é decisão, ele
 devolve. Classificar pelos **arquivos em conflito** e pela natureza da sobreposição:
@@ -125,30 +141,85 @@ código e edita arquivo (ver `${FLUX_ROOT}/shared/fanout-discipline.md`). O exec
 1. Resolve a worktree da `BRANCH` por `${FLUX_ROOT}/shared/worktree-discipline.md`. **Nunca**
    `git checkout` na árvore principal, e nunca rebase na árvore principal do usuário.
 2. Sincroniza com o remote da branch (`git pull --ff-only`) para não resolver em cima de estado velho.
-3. Executa a estratégia escolhida. **Se o processo se mostrar maior que o previsto** (conflito em
+   Se a worktree não está igual ou atrás de `origin/$BRANCH` (à frente ou divergida) ou se
+   `git -C <worktree> status --porcelain` não está vazio, antes do pull aplica o descarte
+   condicionado da seção 5; nunca reset incondicional. Worktree limpa e só atrás faz o pull normal.
+3. Antes de iniciar merge/rebase ou editar qualquer arquivo conflitante, atualiza as refs com
+   `git fetch origin "$BASE" "$BRANCH" -q` e confirma que `origin/$BASE == BASE_SHA` e
+   `origin/$BRANCH == PR_SHA`, os SHAs que os specialists analisaram. Se qualquer um mudou, não aplica
+   a síntese antiga: devolve `analise-obsoleta` sem editar a worktree, para o consumidor repetir a
+   detecção e a consulta dos specialists com os SHAs novos. O push continua protegido contra avanço
+   concorrente pelas regras da seção 5.
+4. Executa a estratégia escolhida. **Se o processo se mostrar maior que o previsto** (conflito em
    arquivo que o `merge-tree` não previu, conflito semântico que a classificação não pegou, conflito
    repetido commit após commit): **`git rebase --abort` / `git merge --abort`** e devolver como
    bloqueio. Abortar é resultado legítimo, não falha do executor.
-4. Roda o quality gate real do repo depois de resolver, e reporta o resultado de cada gate como ele
-   veio. Gate não executável localmente é `n/a` com o motivo, nunca "verde".
-5. **Para sem pushar.** O push é decisão de fora (seção 5).
+5. Roda o quality gate real do repo depois de resolver, e reporta o resultado de cada gate como ele
+   veio. Gate não executável localmente é `n/a` com o motivo, nunca "verde". Devolve a worktree
+   limpa (`status --porcelain` vazio): o que um gate escrever em arquivo (lint com `--fix`, por
+   exemplo) entra no commit da resolução ou é descartado, e vai no relato de qualquer forma.
+   Confirma também que `BASE_SHA` é ancestral do HEAD da branch, que
+   `git diff --name-only --diff-filter=U` não lista paths e que a medição de `merge-tree` entre
+   `BASE_SHA` e HEAD não encontra conflito. Se a base não estiver incorporada, restar path em conflito
+   ou algum gate aplicável falhar, devolve o bloqueio e não declara a branch atualizada. Depois dessas
+   verificações, o iterate publica a resolução conforme a seção 5; só após o push bem-sucedido retoma a
+   triagem de CI, a oferta de réplicas, a resolução de threads e a sincronização da PR.
+6. **Para sem pushar.** O push é do elo, nas condições da seção 5.
 
-Contrato de retorno enxuto (< 40 linhas, sem diff colado): worktree, estratégia, ok/abortado, commits
-reaplicados, **por arquivo o que foi decidido e por quê**, resultado dos gates, SHA local, bloqueios.
+Contrato de retorno enxuto (< 40 linhas, sem diff colado): specialists invocados (ou nenhum/falha),
+classificação final, worktree, estratégia, ok/abortado, commits reaplicados, **por arquivo o que foi
+decidido e por quê**, resultado dos quality gates e das verificações de base/conflitos, SHA local,
+bloqueios. Para `analise-obsoleta`, devolver os SHAs remotos atuais e confirmar que nenhum arquivo foi
+editado; o consumidor recomeça a detecção com esses SHAs.
 
-## 5. Push: `--force-with-lease` e o gate humano
+## 5. Push: `--force-with-lease`, autorizado pelo pedido
 
 Rebase reescreve histórico publicado, e é a operação mais destrutiva de todo o fluxo flux. Portanto:
 
 - **Sempre `git push --force-with-lease origin "$BRANCH"`.** Nunca `--force` puro: sem o lease, um
   push concorrente (o bot reviewer, o próprio usuário de outra máquina) é apagado sem aviso. Se o
-  lease falhar, **não insistir**: refetch, reavaliar, e reportar.
+  lease falhar, **não insistir**: refetch, reavaliar, e reportar. Lease recusado é só a rejeição do
+  push por lease (`stale info`); qualquer outra rejeição (branch protegida, hook do servidor,
+  permissão) consome a tentativa e é bloqueio `abortado`. Lease recusado **não consome** a
+  tentativa daquele SHA de base (quem andou foi a branch, não a base): a próxima passada ou tick pode
+  tentar de novo depois do refetch, respeitando o descarte condicionado abaixo.
 - **Merge da base não precisa de force.** Push normal.
-- **HITL obrigatório antes do primeiro force-push de um run**, inclusive com `--auto` e inclusive no
-  watch. `--auto` autoriza o flow a *trabalhar* sozinho, não a *reescrever histórico* sozinho. Mostrar:
-  estratégia, arquivos resolvidos com a decisão de cada um, resultado dos gates, e o
-  `rev-list --count` antes/depois. Aprovado uma vez para aquele run, ticks seguintes do watch podem
-  reaplicar a **mesma** estratégia mecânica sem reperguntar, desde que a classificação siga mecânica.
+- **O pedido de resolver conflito autoriza o `--force-with-lease`, a qualquer momento do run**
+  (fora de fluxo read-only, como `--dry`, que só reporta).
+  Invocar o elo sem `--no-rebase` (a resolução é o default) ou pedir explicitamente que ele resolva
+  o conflito **é** a autorização: o push com lease da resolução mecânica sai sem gate humano, na 1ª
+  passada, com `--auto` e em todo tick do watch, inclusive quando o elo roda despachado por outro
+  (o `flux:land`, por exemplo). Não existe aprovação por run a guardar nem a reperguntar. O lease
+  protege contra push concorrente (recusa se o remote andou desde a última leitura); a resolução em
+  si deixa de ser vista antes de publicada, e por isso o relato abaixo é obrigatório.
+- **Quality gate vermelho segura o push.** A autorização cobre publicar uma resolução que passou nos
+  gates do repo (seção 4, item 4), não uma que os quebrou: gate vermelho depois de resolver é
+  bloqueio, a resolução fica na worktree sem push e o elo cai no modo degradado (seção 6). Gate `n/a`
+  não segura, vai relatado como `n/a`.
+- **Resolução retida e descarte condicionado.** Resolução retida é a resolução local que não foi
+  publicada porque o quality gate ficou vermelho ou porque o lease foi recusado; a causa não muda o
+  tratamento. Ao reter, o elo registra o SHA local da resolução (o que o executor devolve no contrato
+  da seção 4) como `retainedResolutionSha`, e o passa no prompt do executor da próxima tentativa,
+  que é quem faz a conferência abaixo (seção 4, item 2). Antes da próxima tentativa, o descarte só acontece com as
+  duas condições juntas: `HEAD` da worktree igual a `retainedResolutionSha` **e**
+  `git -C <worktree> status --porcelain` vazio. Aí, e só aí,
+  `git -C <worktree> reset --hard "origin/$BRANCH"`, na worktree dedicada, nunca na árvore principal,
+  e `retainedResolutionSha` volta a `null`. Qualquer outra situação (`HEAD` diferente, worktree suja,
+  `retainedResolutionSha` desconhecido, por exemplo numa sessão nova sem estado) **não reseta**, porque
+  a worktree pode ter commit de correção não publicado ou mudança do usuário: é bloqueio
+  `worktree-retida` e o elo cai no modo degradado (seção 6). O relato traz
+  `git -C <worktree> log --oneline "origin/$BRANCH..HEAD"` e `git -C <worktree> status --porcelain`,
+  e as duas saídas para o humano destravar: publicar à mão o que está na worktree, ou descartar à mão.
+- **O relato substitui a pergunta.** Depois do push, registrar no board e no resumo da rodada:
+  estratégia, arquivos resolvidos com a decisão de cada um, resultado dos gates, SHA antes/depois e o
+  `<atrás>/<à frente>` de `git rev-list --left-right --count "origin/$BASE...origin/$BRANCH"` (o
+  comando da seção 1) antes/depois. Force-push sem esse rastro é o que torna a autorização perigosa.
+  Sem board (perfil sem `VAULT_ROOT`), o relato vai só no resumo da rodada e o elo declara a perda no
+  banner inicial, em `degradacoes:`, com o token `rastro de force-push so no chat`
+  (`${FLUX_ROOT}/shared/preflight.md`, "Tokens canônicos de `degradacoes:`").
+- **A autorização não se estende ao que segue proibido.** Conflito semântico continua sem resolução
+  automática (seção 2); `--no-rebase` desliga a resolução e, com ela, o push; PR de terceiro e branch
+  coautorada continuam fora (abaixo e seção 3). `--force` puro nunca.
 - **Uma tentativa de resolução por SHA da base.** Se resolveu e a base andou de novo, isso é um SHA
   novo e uma tentativa nova; se a *mesma* resolução falhou, não retentar em loop.
 - **Nunca resolver conflito de PR de terceiro.** Force-push em branch alheia está fora de escopo,
@@ -157,7 +228,8 @@ Rebase reescreve histórico publicado, e é a operação mais destrutiva de todo
 
 ## 6. Quando o gate não consegue resolver: modo degradado, não paralisia
 
-Conflito semântico, `--no-rebase`, PR de terceiro ou rebase abortado **não abortam o comando**. Eles
+Conflito semântico, `--no-rebase`, PR de terceiro, rebase abortado, quality gate vermelho após
+resolver, lease recusado ou worktree retida sem descarte seguro (seção 5) **não abortam o comando**. Eles
 particionam o que ainda é seguro fazer:
 
 | ação | depende de base integrada? |
@@ -181,6 +253,14 @@ correção nem pushei`. O usuário precisa saber que a PR saiu da rodada ainda t
 - Eventos para o board (o vocabulário de tipo `conflito` já existe em
   `${FLUX_ROOT}/shared/board-template.md`) e para o hook Slack, quando configurado:
   `conflito-detectado`, `conflito-resolvido`, `conflito-bloqueado`.
+- Em cada tentativa, registrar na Timeline Verbosa os specialists invocados (ou nenhum/falha) e a
+  classificação final (`mecânico` ou `semântico`) antes de despachar o executor ou pedir decisão
+  humana. Registrar o resultado (resolução, fallback ou bloqueio) ao concluir a tentativa: após o
+  retorno do executor nos caminhos mecânicos, ou ao declarar o bloqueio semântico. Se uma decisão
+  humana iniciar outra tentativa, registrar o novo resultado quando ela terminar. A Timeline de
+  Eventos Relevantes recebe a linha
+  correspondente com `tipo: conflito`. O board não declara resolução se a base não foi incorporada,
+  ainda houver paths conflitantes ou algum quality gate aplicável estiver vermelho.
 - Conflito detectado **conta como trabalho acionável** para efeito de criar o board: uma PR sem
   threads e sem CI vermelho, mas conflitante, tem board.
 
@@ -188,6 +268,8 @@ correção nem pushei`. O usuário precisa saber que a PR saiu da rodada ainda t
 
 - Nunca resolver conflito na árvore principal do usuário.
 - Nunca `git push --force` sem lease. Nunca push em `main`, nem na branch base.
+- Nunca abrir gate humano para o `--force-with-lease` de uma resolução mecânica pedida: o pedido é a
+  autorização (seção 5).
 - Nunca force-push em branch de terceiro ou coautorada.
 - Nunca resolver conflito semântico sem aval humano, mesmo em `--auto`.
 - Nunca resolver lockfile marcador a marcador: regenerar.

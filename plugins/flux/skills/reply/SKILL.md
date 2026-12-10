@@ -1,6 +1,6 @@
 ---
 name: reply
-description: "Orquestrador `flux:reply` — acompanha um CASO de trabalho no Slack embasado no codebase; prospecção em paralelo por repo, rascunho no Slack + board vivo no vault; segue o caso quando ele muda de canal; nunca posta sozinho. Global, resolve contexto leve via flux-context.json (VAULT_ROOT, VAULT_CTX, NO_EMDASH). Prospector e answerer vêm do manifesto; sem eles, cai em general-purpose."
+description: "Orquestrador `flux:reply` — acompanha um CASO de trabalho no Slack embasado no codebase; prospecção em paralelo por repo, rascunho no Slack + board vivo no vault; segue o caso quando ele muda de canal; nunca posta sozinho. Global, resolve contexto leve via flux-context.json (VAULT_ROOT, VAULT_CTX, NO_EMDASH). Prospector e answerer vêm do manifesto; sem eles, cai em general-purpose. Com `slack_directory` no manifesto, resolve \"falar com fulano no canal X\" por alias, sem permalink."
 user-invocable: true
 ---
 
@@ -45,21 +45,31 @@ nome do elo na primeira linha usa `${FLUX_CMD}` já substituído (`/flux:reply` 
 
 ## Step 0-context: resolver perfil (leve)
 
-Seguir o protocolo de `${FLUX_ROOT}/shared/flux-context.md` — procurar `flux-context.json` em `.claude/` subindo a árvore a partir do `cwd`. Extrair apenas:
+Seguir o protocolo de `${FLUX_ROOT}/shared/flux-context.md`. Neste elo a **âncora é o `cwd`**: o alvo do
+reply é um permalink do Slack ou um alias do `slack_directory`, e nenhum dos dois é âncora (o que conta
+como âncora está na seção "Qual é a âncora" de `${FLUX_ROOT}/shared/flux-context.md`); o alias, além
+disso, só resolve depois do manifesto, porque `SLACK_DIR` vem dele. Com a âncora no `cwd`,
+procurar `flux-context.json` subindo a árvore a partir dela, na ordem da seção "O manifesto" de
+`${FLUX_ROOT}/shared/flux-context.md` (em cada nível, `.claude/` antes de `.cursor/`; o nível mais fundo vence, qualquer que seja o diretório que o abriga). Extrair apenas:
 
 - `VAULT_ROOT` = `vault_root` (onde persistir o board e o sidecar de watch)
 - `VAULT_CTX` = `vault_context` (campo `context:` no frontmatter do board)
 - `NO_EMDASH` = `no_emdash` (regra de travessão em textos externos)
 - `REPOS` = `repos` (repos conhecidos do contexto, para resolver checkouts locais)
-- `WORKSPACE_ROOT` = pai do diretório `.claude/` onde o manifesto foi encontrado; sem manifesto: `pwd`
+- `WORKSPACE_ROOT` = `workspace_root`; sem o campo, o pai do diretório (`.claude/` ou `.cursor/`) onde o manifesto foi encontrado; sem manifesto: `pwd`
 - `PROSPECTOR` = `slack_prospector` do manifesto; sem o campo: `general-purpose`
 - `ANSWERER` = `slack_answerer` do manifesto; sem o campo: `general-purpose`
 - `MCP_SLACK` = `mcp.slack` do manifesto; sem o campo: descobrir a capacidade na sessão (ver "Validar ambiente")
+- `SLACK_DIR` = `slack_directory` do manifesto, resolvido relativo ao diretório do manifesto (ou `~/`); sem o campo, arquivo ausente ou JSON inválido: sem diretório. Formato e regra em `${FLUX_ROOT}/shared/slack-directory.md`
 
 > **Nota:** `slack_prospector` e `slack_answerer` são campos **opcionais** do manifesto. Declará-los é
 > o que troca o `general-purpose` genérico por agentes que conhecem os repos e o tom do time, e é a
 > diferença entre uma réplica correta e uma réplica boa. Sem eles o comando roda, com prospecção mais
 > rasa: declarar a perda no banner de perfil.
+>
+> `slack_directory` também é **opcional**. Sem ele o alvo continua exigindo permalink; quando o pedido
+> trazia alias, declarar o token `alias sem diretorio` em `degradacoes:` (tabela do preflight), em vez
+> de tentar achar `user_id` ou `channel_id` por busca de nome.
 
 Sem manifesto: `VAULT_ROOT` = não persiste por default (só imprime o board no chat); `VAULT_CTX` = `generic`; `NO_EMDASH` = `false`; `PROSPECTOR`/`ANSWERER` = `general-purpose`.
 
@@ -78,7 +88,7 @@ Sem manifesto: `VAULT_ROOT` = não persiste por default (só imprime o board no 
 Parse de `"$@"` num loop bash:
 
 ```bash
-VERB=""; WATCH=true; ONCE=false; BOARD=""
+VERB=""; WATCH=true; ONCE=false; AUTO=false; BOARD=""
 TARGETS=()                                   # pode haver MAIS DE UM permalink (ver Casos multi-superfície)
 expect_board=false
 for arg in "$@"; do
@@ -88,6 +98,7 @@ for arg in "$@"; do
     acompanhar|watch)               VERB="acompanhar" ;;
     mudou|migrou|move)              VERB="mudou" ;;
     --once|--no-watch)              ONCE=true ;;
+    --auto)                         AUTO=true ;;
     --board)                        expect_board=true ;;
     https://*.slack.com/archives/*) TARGETS+=("$arg") ;;
   esac
@@ -101,11 +112,53 @@ done
 TARGET="${TARGETS[-1]}"                      # a superfície ATUAL é sempre a última informada
 ```
 
-- Se não há permalink Slack válido em `TARGETS`, **abortar** com mensagem pedindo o link (`${FLUX_CMD}reply responder <permalink>`).
+- Se não há permalink Slack válido em `TARGETS`, tentar **alvo por alias** (próxima subseção) quando há `SLACK_DIR` e o pedido cita pessoa ou canal. Só se isso também não resolver, **abortar** com mensagem pedindo o link (`${FLUX_CMD}reply responder <permalink>`).
 - **A superfície atual é a ÚLTIMA da lista.** Quando o usuário passa dois links ("era nessa thread, agora o papo tá aqui"), o primeiro é histórico e o último é onde a conversa está viva agora.
 - `--board <path>` assume um board existente em vez de procurar/criar. Atalho para quando o usuário já sabe qual é.
-- **Watch é DEFAULT-ON**: depois da 1ª passada, o comando fica vigiando o caso até assentar. `--once` (alias `--no-watch`) faz uma passada só.
+- **Watch é DEFAULT-ON**: depois da 1ª passada, o comando fica vigiando o caso até assentar. `--once` (alias `--no-watch`) faz uma passada só. **Exceção:** alvo por alias (próxima subseção) começa com o watch desligado.
 - **Linguagem natural conta como sinal de migração.** Se o pedido do usuário descreve movimento ("moveram pra cá", "o papo continuou em", "mandei por DM e ele respondeu em", "agora tá no canal X"), tratar como `mudou` mesmo sem o verbo literal. Ele não vai lembrar de digitar o verbo; o comando é que tem que reconhecer a situação.
+
+### Alvo por alias (sem permalink)
+
+Pedido como "falar com o fulano no canal X", sem link. Com `SLACK_DIR`, resolver pelo contrato de
+`${FLUX_ROOT}/shared/slack-directory.md` e **pular** o parse de permalink abaixo:
+
+- `CHANNEL_ID` = `channel_id` do canal ou grupo, ou o `user_id` da pessoa quando o pedido é só "com
+  fulano" (DM). `KIND` vem da **entrada resolvida** (`channel` ou `dm`), não do prefixo do id.
+- `THREAD_TS` = vazio e `MSG_TS` = vazio: não há mensagem de origem, a leitura é `slack_read_channel`.
+- `MENTIONS` = o `{mentions}` do contrato do diretório (pessoas e grupos de usuários citados, ou as
+  `default_mentions` do canal). O answerer as recebe e as renderiza.
+- `{requester}` (só em intent com `in_thread_of_pr_post`) = o `{requester}` do contrato do diretório
+  (`${FLUX_ROOT}/shared/slack-directory.md`): `<@user_id>` do autor da mensagem do pedido. Autor sem `user_id`
+  (bot ou app) ou que o MCP identifica como o próprio usuário: `AskUserQuestion`, campo livre aceito. Passa
+  pela varredura Slack-safe como qualquer menção. O veredito `approved` vem da review da mesma sessão; fora
+  dela, o gate de status segue sem opção recomendada.
+- `{pr_author}` (só em intent que o usa) = o do contrato do diretório: `<@user_id>` da entrada de `people` cujo
+  `github` é o `author.login` da PR resolvida; sem entrada, `AskUserQuestion`, campo livre aceito.
+- `{open_comments}` (só em intent que o usa) = o do contrato do diretório, lido do token `abertos=<N>` do pedido;
+  sem o token, ou com `0`, `AskUserQuestion`. Esse token não é nome de pessoa nem alias: sai do texto antes da
+  resolução de alias e de menção.
+- `own_post_only`: achada a mensagem do pedido, se o autor dela não é o próprio usuário (o id que o MCP de Slack
+  informa como o usuário autenticado), o atalho termina **sem rascunho e sem GATE de mensagem nova**, dizendo que
+  o pedido de review da PR foi postado por outra pessoa. Id do usuário indisponível: `AskUserQuestion`.
+- O pedido do usuário é a **intenção** do rascunho. Passá-la ao prospector e ao answerer como
+  `INTENT`: aqui o rascunho abre uma mensagem nova, não responde a uma.
+- Ambiguidade, dois canais e termo sem acerto seguem os gates do contrato.
+- `PURPOSE_CANAL` e `rules` do canal, quando houver, vão ao answerer.
+- Pedido que casa um `intent` do canal: **caminho rápido do contrato** (`${FLUX_ROOT}/shared/slack-directory.md`,
+  "Direção do canal e intents rápidos"). Ele **força `WATCH=false`** (`ONCE=true`) depois do parse acima,
+  mesmo que o watch tenha ficado ligado por default, e usa o menu "Caminho rápido" do passo 9.
+- Ao procurar board existente por superfície, tentar também o `dm_channel_id` da entrada.
+- **Watch desligado por default em alvo por alias** (`WATCH=false`, `ONCE=true`), no caminho rápido ou fora dele, salvo o verbo `acompanhar` explícito. Sem thread nem mensagem de origem, a superfície do watch seria o canal ou a DM inteira, e o auto-save de rascunho valeria para qualquer mensagem nova de terceiros ali.
+- Fora o caminho rápido, nada muda no resto do pipeline, e o rascunho continua só salvo como rascunho.
+
+Permalink de mensagem cujo `channel_id` consta no diretório, com pedido que casa um intent do canal
+marcado `in_thread_of_target`: caminho rápido com `THREAD_TS` do permalink, e o rascunho sai como
+réplica nessa thread (contrato em `${FLUX_ROOT}/shared/slack-directory.md`). Também **força
+`WATCH=false`**: o default de watch ligado não vale no caminho rápido, por alias ou por permalink.
+
+Quando o usuário passa um permalink de pessoa ou canal que o diretório não tem, oferecer a linha pronta
+para ele colar. Nunca gravar no diretório.
 
 ### Resolver o permalink → `channel_id` + `thread_ts`
 
@@ -138,8 +191,8 @@ Sem canal de Slack nenhum, **abortar** sem gravar nada, dizendo qual prefixo foi
 ## Out of scope (NUNCA faça sem escolha explícita)
 
 - **Nunca** `slack_send_message` (enviar de fato na thread). A ação de enviar é sempre do usuário, no Slack, revisando o rascunho.
-- **Nunca** `slack_add_reaction` fora da opção escolhida no menu final (passo 8). Reagir é efeito externo visível.
-- Salvar rascunho (`slack_send_message_draft`) é a **única** ação com efeito no Slack que pode ser automática — e só no modo watch em background (é privado, reversível, não notifica ninguém). Na passada interativa, mesmo o rascunho passa pelo menu.
+- **Nunca** `slack_add_reaction` fora da opção escolhida no menu final (passo 9) ou, no caminho rápido, no gate de status que vem depois do rascunho. Reagir é efeito externo visível.
+- Salvar rascunho (`slack_send_message_draft`) é a **única** ação com efeito no Slack que pode ser automática — e só no modo watch em background (é privado, reversível, não notifica ninguém). Na passada interativa, mesmo o rascunho passa pelo menu. Única outra exceção: a variante `--auto` do caminho rápido (passo 9a do `flux:iterate`), que salva só como rascunho, sem gate.
 - Não escrever em lugar nenhum exceto: o board no vault (`<VAULT_ROOT>/0-inbox/`), o sidecar de estado do watch (`<VAULT_ROOT>/.slack-watch/`), e o rascunho no Slack quando autorizado.
 - Falha graciosa: se um subagent retornar erro/output malformado, **abortar e não gravar board parcial**.
 
@@ -149,14 +202,11 @@ Um caso vive em N superfícies ao longo do tempo. O board é do **caso**; `surfa
 
 ### Resolver o board antes de criar (SEMPRE)
 
-Antes de criar board novo, procurar um board existente do mesmo caso:
-
-1. **Por superfície:** grep em `<VAULT_ROOT>/0-inbox/` por boards `type: thread` cujo `surfaces[].channel_id` case com `CHANNEL_ID` (e `thread_ts`, quando houver). Casou → é este board, atualiza.
-2. **Por permalink histórico:** se o usuário passou mais de um link, casar por **qualquer** um deles. O link antigo é justamente o que reencontra o board.
-3. **Por tema, quando 1 e 2 falham:** se a superfície nova for desconhecida mas a conversa citar explicitamente uma thread já registrada (Slack marca `Forwarded message from`, ou o texto traz o permalink), casar por aí.
-4. Nada casou → board novo.
-
-**Nunca criar um segundo board para um caso que já tem um.** Caso fragmentado em várias notas é exatamente o problema que o board resolve. Na dúvida entre dois candidatos, abrir um GATE (`${FLUX_ROOT}/shared/hitl.md`) em vez de chutar.
+Resolver conforme `${FLUX_ROOT}/shared/board-template.md`, "Resolver o board": o board desta sessão;
+senão o do caso, por **qualquer** superfície (`case_key` `slack:<channel_id>/<thread_ts>`, ou as
+`surfaces[]` de board antigo), por qualquer permalink que o usuário passou, ou pela thread que a
+conversa cita explicitamente (`Forwarded message from`, permalink no texto); senão um board novo.
+Dois candidatos: GATE (`${FLUX_ROOT}/shared/hitl.md`), nunca chute.
 
 ### Registrar a superfície nova
 
@@ -176,7 +226,7 @@ Então, ao registrar superfície nova, **comparar item a item** o que chegou lá
 
 - O que **não** atravessou e é material (ressalva de escopo, risco, número, achado de segurança) vira **pendência no painel** ou item do 🎯 Próximo Movimento, marcado como "não chegou ao time novo".
 - Se o corte muda a decisão que o time novo vai tomar, isso é `🔒 BLOQUEIA`, não `⚪ INFORMATIVA`.
-- Registrar linha na Timeline de Eventos, tipo `migração`, dizendo o que foi levado e o que ficou de fora.
+- Registrar linha na Timeline, tipo `migração`, dizendo o que foi levado e o que ficou de fora.
 
 ### Rascunhos órfãos
 
@@ -205,7 +255,8 @@ Se o verbo é `mudou` (ou a superfície é nova), executar aqui a rotina de `## 
 Do texto da thread, extrair:
 - **Repos citados** — casar contra a lista de `REPOS` do contexto resolvido (ou contra repos detectados localmente em `WORKSPACE_ROOT` se sem manifesto).
 - **PRs / tickets** — regex `#\d+` e `[A-Z]{2,5}-\d+` (ex.: `ENG-4122`).
-- **Claims / perguntas** — as afirmações e dúvidas que pedem embasamento de código.
+- **Claims** — as afirmações que pedem embasamento de código.
+- **`PERGUNTAS_ABERTAS`** — as perguntas e dúvidas dirigidas a quem responde, deixadas pelo interlocutor na mensagem que motivou esta rodada, **verbatim** ("Não sei se entendo isso aqui", "Tem alguma sugestão de como fazer?"). Cada uma exige resposta própria no rascunho. Pergunta retórica ou já respondida na thread não entra.
 
 Mapear cada repo → checkout `<WORKSPACE_ROOT>/<repo-slug>` (confirmar com `ls`). Repo sem checkout local vira alvo cross-repo → LACUNA (o answerer degrada com tom assertivo + hedge, decisão do usuário).
 
@@ -251,12 +302,14 @@ Delegar ao `<ANSWERER>` (um só) via Task tool, passando:
 - A thread na íntegra (mensagens + autores + ts).
 - Os `ACHADOS` de todos os investigadores.
 - Os perfis dos interlocutores (nomes + `user_id`).
+- Quando o alvo veio de alias: `INTENT`, `MENTIONS` e `PURPOSE_CANAL` (Step 1, "Alvo por alias").
 - As reações existentes na mensagem-alvo.
 - Contexto: canal, se a raiz é do próprio usuário, e qual mensagem motivou esta rodada.
+- `PERGUNTAS_ABERTAS` (passo 3), com a regra de formato inteira, que é a única definição dela neste elo: cada pergunta sai como `> pergunta`, verbatim (pergunta de várias linhas leva `>` em cada linha), seguida da resposta, que **começa respondendo** e fica em 1 a 3 frases, com o embasamento e o contexto depois. Sem inventário de achados que ninguém pediu. Com `PERGUNTAS_ABERTAS` não vazia, o `JULGAMENTO` esperado é `responder`. Sem pergunta aberta, o rascunho segue o formato normal.
 
 Passar também, quando o board já existe: as **pendências em aberto** do painel (para o rascunho não repetir pergunta já feita nem ignorar pergunta que ficou sem resposta) e o **dossiê acumulado** (para o rascunho poder citar fato de rodada anterior sem reprospecção).
 
-O answerer retorna `JULGAMENTO` (`responder|reagir|nada` + emoji se `reagir`), `RASCUNHO` (Slack-safe), `PONTO_DE_ATENCAO` e `ATA` (a matéria-prima da Timeline Verbosa e do delta do painel). Guardar como `ANSWER`.
+O answerer retorna `JULGAMENTO` (`responder|reagir|nada` + emoji se `reagir`), `RASCUNHO` (Slack-safe), `PONTO_DE_ATENCAO` e `ATA` (a matéria-prima da Timeline e do delta do painel). Guardar como `ANSWER`.
 
 ### 6. Carimbo de veredito
 
@@ -267,12 +320,12 @@ Invocar `Skill(maria-bonita)` uma vez para carimbar o veredito de 1 linha no cha
 Resolver o board conforme `## Casos multi-superfície` (procurar antes de criar). Path e naming em `## Board no vault`.
 
 - **Caso novo**: criar o arquivo já com o painel montado (mesmo que várias pendências comecem `🟡 ABERTA`) e **anunciar o caminho no chat**. O board nasce cedo, não no fim.
-- **Caso existente**: atualizar **as seções afetadas** — painel (delta de pendências), 🧭 Rastro (se houve migração), 🔬 Achados (fatos novos + riscados), ✍️ Rascunhos, Timeline Verbosa (append), Timeline de Eventos, Próximo Movimento (reescrito, não anexado). Nunca criar arquivo novo para um caso que já tem board.
-- **Todo tick rola o carimbo de data** (frontmatter `updated:`, TLDR, título do painel), mesmo tick sem novidade.
+- **Caso existente**: atualizar **as seções afetadas** — painel (delta de pendências), 🧭 Rastro (se houve migração), 🔬 Achados (fatos novos + riscados), ✍️ Rascunhos, Timeline (append), TL;DR e Próximo movimento (reescritos, não anexados), e `provenance.runs` quando a sessão é nova no caso. Nunca criar arquivo novo para um caso que já tem board.
+- **Todo tick rola o carimbo de data** (frontmatter `updated:` e TL;DR), mesmo tick sem novidade.
 
 Usar Write/Edit. Se `ANSWER` veio malformado, abortar sem gravar.
 
-**Escritor único no watch.** Com o watch ligado, o board é mantido por um **board-keeper** (subagente nomeado, criado junto com o board e retomado por `SendMessage` a cada tick com o delta) — contrato em `${FLUX_ROOT}/shared/fanout-discipline.md`. Assim o `board-template.md` e o `CLAUDE.md` do vault nunca entram no contexto principal, e a main nunca relê o board. Com `--once`, não criar keeper: é uma escrita só, a main grava direto.
+**Escritor único no watch.** Com o watch ligado, o board é mantido por um **board-keeper** (se a sessão já tem um keeper vivo neste board, retomá-lo por `SendMessage` em vez de criar outro; subagente nomeado, criado junto com o board e retomado por `SendMessage` a cada tick com o delta) — contrato em `${FLUX_ROOT}/shared/fanout-discipline.md`. Assim o `board-template.md` e o `CLAUDE.md` do vault nunca entram no contexto principal, e a main nunca relê o board. Com `--once`, não criar keeper: é uma escrita só, a main grava direto.
 
 ### 8. Resposta minimalista no chat
 
@@ -303,16 +356,94 @@ registrar a lacuna nos 🔬 Achados. Um rascunho não vai para o Slack com cita�
 Esta verificação é da main e não vai para subagente: quem escreveu o texto é quem sabe o que cada
 citação estava tentando provar.
 
+**Também conferir as perguntas abertas.** Cada item de `PERGUNTAS_ABERTAS` tem que estar no rascunho no formato definido no passo 5. Rascunho com pergunta aberta que virou lista genérica de pontos é o defeito que esta checagem existe para pegar. Falhou (pergunta sem citação, sem resposta clara, ou `JULGAMENTO` diferente de `responder` com a lista não vazia, caso em que nem há rascunho para varrer): volta ao answerer **uma vez**, com a pergunta que faltou nomeada. Falhou de novo: não insistir. O rascunho segue marcado, cada pergunta sem resposta vira pendência `🟡 ABERTA` no painel do board, nomeada, e o relatório do chat declara isso. No watch vale o mesmo, antes de auto-salvar o draft.
+
 ### 9. Menu de ação (GATE — `${FLUX_ROOT}/shared/hitl.md` —, só na passada interativa)
 
-Single-select, recomendada na posição 1, **condicionada ao `JULGAMENTO`**. Nunca agir sem escolha positiva.
+Single-select, recomendada na posição 1, **condicionada ao `JULGAMENTO`**. Nunca agir sem escolha positiva (a variante `--auto` do caminho rápido é a única exceção).
+
+O renderer dos menus deste passo, nos dois caminhos e no segundo GATE de status, segue `${FLUX_ROOT}/shared/hitl.md`, "Auto-resolução por tempo". A variante `--auto` é a exceção declarada em `${FLUX_ROOT}/shared/hitl.md`, "Modo watch", não auto-resolução do harness.
+
+**Preview antes de gravar (vale para as opções 1 e 2, nos dois caminhos, e para as que herdam o fluxo de responder, como `Rascunhar resposta mesmo assim` e `Forçar rascunho de resposta`).** Antes de abrir o GATE, imprimir no
+chat o que será gravado, num bloco: o destino (`#canal` ou DM com a pessoa, e `réplica na thread de <autor>,
+<data e hora>` quando houver `THREAD_TS`) e o **texto exato**, depois de todas as varreduras. É o próprio
+argumento de `slack_send_message_draft`: o que o usuário lê é o que vai para o draft. Abaixo do texto, a linha
+da assinatura que a opção 2 acrescenta (`## Assinatura do rascunho`), para que a revisão cubra as duas
+opções. No Claude Code, preencher também o campo `preview` das opções 1 e 2 do `AskUserQuestion` (a 2 com a
+assinatura). Nada é salvo antes da escolha. Pedido de ajuste ao ver o preview volta à redação e mostra um novo
+preview, em vez de salvar. Se algo mudar depois de aprovado (`THREAD_TS`, menção), mostrar de novo antes de
+gravar. Vale só para a passada interativa: o auto-save do watch em background continua indo para o board.
 
 **`JULGAMENTO = responder`** — "Rascunho pronto para a thread em `#{canal}`. O que fazer?":
 1. `💬 Salvar como rascunho no Slack (Recomendado)` — `slack_send_message_draft(channel_id, texto, thread_ts=THREAD_TS)`. Fica nos drafts do usuário para revisar e enviar. **Nunca** `slack_send_message`.
-2. `Salvar rascunho + acompanhar` — grava o draft e entra no watch.
+2. `Salvar rascunho assinado` — igual à 1, com a assinatura da `## Assinatura do rascunho` no fim, para divulgação da família.
 3. `Só documentar (não rascunhar agora)` — o board já está atualizado, encerra.
 4. `Reagir com emoji em vez de responder` — mostra emoji sugerido, confirma, `slack_add_reaction`.
 5. `Não fazer nada`.
+
+**Caminho rápido (intent do diretório)** — não há `JULGAMENTO` nem board, mas valem **as mesmas regras de
+escrita e o mesmo gate** do caminho normal. Este caminho, por alias ou por permalink, roda com
+`WATCH=false`: a exceção do watch em background (auto-save sem menu) **não** vale aqui, salvo a variante `--auto` abaixo. Nada é salvo nem
+reagido sem escolha positiva do usuário.
+
+*Antes do menu*, a main varre o texto **final**, com todos os placeholders já preenchidos, e esta varredura é
+dela, não de subagente:
+1. **Dados externos escapados:** `{pr_title}`, `{repo}` e o rótulo de `{pr_title_link}` vêm do GitHub; `&`, `<` e
+   `>` viram `&amp;`, `&lt;` e `&gt;` antes de entrar no texto, o que também neutraliza `<!channel>`, `<!here>`
+   e `<!everyone>` num título. No rótulo do link, `|` vira `¦`, para não quebrar `<url|rótulo>`.
+2. **Convenção de citações (3a) e verificação (8a)** sobre o texto final: `{pr_title_link}` e `{pr_link}` já
+   saem como hyperlink; qualquer outra citação de PR, issue ou código, inclusive a que vier dentro de um
+   `{pr_title}` solto (título como "ENG-4308: ..." ou "fix #123"), passa pela 8a e não pode ficar nua
+   fora de link.
+3. **Regra Slack-safe** (seção "Regra Slack-safe" abaixo, a mesma do caminho normal, com `<!subteam^ID>` além do `<@ID>`).
+4. **`NO_EMDASH`:** travessão no texto vira vírgula ou dois-pontos.
+5. **Sem lacuna:** placeholder sem valor, PR não resolvida ou status indeterminado viram **pergunta ao
+   usuário** (`AskUserQuestion`, com o campo livre "Other" aceitando o valor), nunca texto literal nem
+   chute; sem resposta, abandonar o atalho e seguir o caminho normal (contrato do diretório). Mensagem
+   do pedido não achada (`in_thread_of_pr_post`) segue o GATE do contrato, sem repetir as opções aqui.
+
+*Antes do menu*, imprimir o **preview** definido no passo 9 (destino, réplica na thread quando houver, texto
+final e a assinatura da opção 2); ele é o snapshot da `GateSpec`, sem repetir o texto.
+
+*O menu é um GATE* (`${FLUX_ROOT}/shared/hitl.md`, `GateSpec`; renderer conforme `${FLUX_ROOT}/shared/hitl.md`,
+"Auto-resolução por tempo"), single-select, recomendada na posição 1, saída inócua por último. "Rascunho do intent `{slug}`
+pronto para `#{canal}`{, como réplica na thread}. O que fazer?":
+1. `💬 Salvar como rascunho no Slack (Recomendado)` — `slack_send_message_draft(channel_id, texto, thread_ts=THREAD_TS)`, com `THREAD_TS` vazio quando não há réplica. **Nunca** `slack_send_message`: "postar" aqui é salvar o rascunho no canal, e enviar é do usuário no Slack.
+2. `Salvar rascunho assinado` — igual à 1, com a assinatura da `## Assinatura do rascunho` no fim.
+3. `Não fazer nada` — nada é escrito: sem board para atualizar.
+
+Sem o menu respondido, não há rascunho: este caminho **nunca auto-salva**, com uma única exceção, a variante `--auto`.
+
+**Variante `--auto` (só despachada pelo passo 9a do `flux:iterate` em `--auto` e nos ticks do watch).** Sem usuário
+para responder: não há GATE de salvar nem de status. Imprime o preview no chat (o relatório do tick) e salva o
+rascunho como a opção 1 (sem assinatura), com as mesmas varreduras. Nunca posta e nunca reage. Lacuna que pediria
+pergunta (placeholder sem valor, pessoa não resolvida, mensagem do pedido não achada, id do usuário
+indisponível, `own_post_only` não satisfeito) **não grava**: devolve `sem-rascunho: <motivo>`. Rascunho já existente
+no canal (`attached_draft_exists`): não sobrescreve nem apaga, devolve `draft-pendente`. `AUTO` só vale quando o pedido é de intent do diretório e vem do passo 9a do iterate (os intents `iterate-*`); em qualquer outro pedido, `--auto` é
+ignorado e o gate de sempre vale.
+
+**Rastro sem board.** O `hitl.md` pede registrar a `GateSpec` antes e o resultado depois. Aqui não há board
+nem Timeline: o elo imprime no chat o bloco da `GateSpec` (snapshot, pergunta, opções) antes de perguntar e,
+depois da resposta, o ID e rótulo escolhidos, a ação autorizada, o resultado e o estado final, e declara
+no banner o token `rastro de gate so no chat`.
+
+*Segundo GATE, depois de salvar*, só quando o canal tem `status_reactions` e o intent é sobre uma PR. O
+`state` da `GateSpec` traz: veredito (`approved`, `commented` ou `desconhecido`, com origem: review da
+sessão ou ausente) e a mensagem do pedido (`ts`, com origem: busca no canal pela URL da PR, a mesma do
+`in_thread_of_pr_post`, quando o intent não é de réplica em thread). Mensagem do pedido não achada: o
+mesmo GATE do contrato. "Atualizar o status da PR na mensagem do pedido?":
+
+*Com veredito conhecido* (o status vem da review da sessão: `approved` para aprovar, `commented` para comentários):
+1. `Adicionar :{emoji}: ({status}) (Recomendado)` — `slack_get_reactions` antes; se a reação já está lá, não adiciona e diz isso; senão `slack_add_reaction`.
+2. `Escolher outro status` — lista os três status restantes com o emoji de cada.
+3. `Não reagir`.
+
+*Sem veredito:* **não há opção recomendada.** Duas perguntas em sequência, para respeitar o limite de
+4 opções do `AskUserQuestion`: primeiro `Escolher o status` e `Não reagir` (saída inócua por último);
+escolhido `Escolher o status`, uma segunda pergunta lista `merged`, `reviewing`, `approved` e `commented`
+com o emoji de cada.
+
+A ferramenta só adiciona: a reação de status anterior fica, e dizer isso na pergunta.
 
 **`JULGAMENTO = reagir`** — "A thread não pede resposta nova, só um aceno. Reagir?":
 1. `👍 Reagir com {emoji sugerido} (Recomendado)` — `slack_get_reactions` (evita duplicar) → `slack_add_reaction`.
@@ -325,7 +456,7 @@ Single-select, recomendada na posição 1, **condicionada ao `JULGAMENTO`**. Nun
 2. `Acompanhar mesmo assim` (entra no watch, caso espere desdobramento).
 3. `Forçar rascunho de resposta`.
 
-**Heurística de PR própria:** se a mensagem **raiz** da thread é do próprio usuário e o que falta é resposta de terceiros, a recomendada de `responder` passa a ser a opção `Salvar rascunho + acompanhar` (o próximo movimento é dos outros, não dele).
+**Heurística de PR própria:** se a mensagem **raiz** da thread é do próprio usuário e o que falta é resposta de terceiros, o watch segue ligado (default-on) e acompanha a resposta dos outros (o próximo movimento é deles, não dele); a recomendada continua sendo a 1.
 
 Se a thread é só ruído (nada acionável e `JULGAMENTO = nada` sem desdobramento esperado), pular o passo 9 e encerrar.
 
@@ -335,19 +466,33 @@ Entrar no loop de polling (ver `## Modo watch`).
 
 ## Board no vault
 
-**O formato é fonte única compartilhada:** siga `${FLUX_ROOT}/shared/board-template.md`, **perfil conversa** (`type: thread`). Todas as seções (Frontmatter → H1+TLDR → 🎯 Próximo Movimento → 📊 Painel → ⏰ Timeline Verbosa → 📅 Timeline de Eventos → ✅ Ação/Continuidade → 🧭 Rastro do caso → 🔬 Achados → ✍️ Rascunhos), a legenda de ícones, a regra do painel e a disciplina de carimbo de data vivem lá e **não são repetidas aqui**.
+**O formato é fonte única compartilhada:** `${FLUX_ROOT}/shared/board-template.md`, **perfil conversa** (`type: thread`, `generator: "flux-reply"`, `tags: [board, slack, orchestration]`). Frontmatter (com `provenance.runs`, `case_keys` e `provenance`), seções, legendas e carimbo de data vivem lá e **não são repetidos aqui**.
 
 Parâmetros específicos deste comando:
 
 - **Path**: `<VAULT_ROOT>/0-inbox/`. Sem manifesto: imprimir o board no chat em vez de gravar.
 - **Nome**: `AAAA-MM-DD-HHMM-flux-reply-<slug-do-caso>.md`, com a data/hora da **criação** do board (não muda quando o caso migra). Slug em kebab-case ASCII (sem acento) descrevendo **o caso**, não a superfície: tema + ticket ou escola/produto. Ex.: `2026-07-30-1723-flux-reply-canal-institucional-read-only.md`. O infixo `flux-reply` nomeia o comando que gerou o board, distinguindo-o das atas legadas na listagem do 0-inbox; o slug não carrega o nome do canal, justamente porque o canal muda.
-- **Colisão** no mesmo dia com caso **diferente** → sufixo `-v2`. Mesmo caso → mesmo arquivo, sempre (ver `## Casos multi-superfície`).
+- **Colisão** de path com caso **diferente** → sufixo `-2`, `-3` (template). Mesmo caso → mesmo arquivo, sempre (ver `## Casos multi-superfície`).
 - **Painel**: lista **pendências** (pergunta em aberto / decisão travada / compromisso assumido), não superfícies. As superfícies vão no 🧭 Rastro do caso.
-- **`execution_status`**: `open` enquanto o caso roda; `done` quando resolve; `dropped` se morre sem desfecho.
+- **`execution_status`**: `active` enquanto o caso roda, `open` quando parado à espera de alguém; `done` quando resolve; `dropped` se morre sem desfecho.
 
 ### Regra Slack-safe (vale para os blocos de rascunho dentro do board)
 
 Dentro de qualquer bloco de rascunho: nada de headers `#` nem tabelas markdown. Só `*bold*`, `_italic_`, bullets, crase tripla, `>`, `<@ID>` e hyperlinks `<url|texto>`. Toda citação de PR, issue **e código** linkada conforme `## Convenção de citações`, e verificada pelo passo 8a. O resto do board é markdown normal (é doc interno do vault).
+
+### Assinatura do rascunho
+
+Só na opção `Salvar rascunho assinado`. Última linha do texto, separada por uma linha em branco, em
+blockquote:
+
+```
+> Análise gerada com {emoji} {MODEL} | {EFFORT} - flux:reply@{FLUX_VERSION}
+```
+
+- `{emoji}` = `:claude:` quando `HARNESS = claude-code`, `:codex:` quando `HARNESS = codex`; qualquer outro harness: omitir o emoji.
+- `MODEL`, `EFFORT` e `FLUX_VERSION` vêm do `1a-harness` do `${FLUX_ROOT}/shared/preflight.md`. Campo `unknown` é omitido junto com o separador dele; nunca inventar.
+- Hífen simples, nunca travessão. A assinatura entra só no rascunho enviado ao Slack, não é regravada no board.
+- No watch em background (auto-save) o rascunho sai sem assinatura: assinar é escolha do usuário na passada interativa.
 
 ## Modo watch (default-on)
 
@@ -378,7 +523,7 @@ Dentro de qualquer bloco de rascunho: nada de headers `#` nem tabelas markdown. 
   - Delta não vazio → roda passos 2-7 com escopo no delta. Para cada mensagem nova, o answerer julga:
     - `responder` → **auto-salvar o rascunho** (`slack_send_message_draft` na superfície certa, privado e reversível) + registrar em ✍️ Rascunhos e na Timeline. **Nunca** enviar.
     - `reagir` → registrar o emoji sugerido como **pendência** no board. Não reagir sozinho.
-    - `nada` → registrar "sem ação: {motivo}" na Timeline Verbosa.
+    - `nada` → registrar "sem ação: {motivo}" na Timeline.
     - `round++`, atualizar `lastSeenTs` **da superfície**, zerar `quietTicks`.
   - **Delta que revela superfície nova** (alguém encaminhou o caso para outro canal, ou o usuário foi marcado em outro lugar sobre o mesmo assunto) → rodar `## Casos multi-superfície`: registrar em `surfaces:`, reconciliar o encaminhamento, e passar a varrer a nova. **Não abrir board novo.**
   - Delta vazio em todas as superfícies ativas → `quietTicks++`.
@@ -403,6 +548,7 @@ Em qualquer saída: relatório no chat (rodadas, superfícies varridas, **rascun
 - **PT-BR com acentuação correta** em todo o conteúdo. Termos técnicos em inglês quando natural.
 - **Sem em-dashes** (—) em qualquer texto que possa ir para o Slack (rascunho, reação) quando `NO_EMDASH == true`. Vírgula, dois-pontos, parênteses no lugar.
 - **Citações viram hyperlink**: toda menção a PR (`#NNNN`), issue do Linear (`ABC-NNNN`) **e código** (`arquivo:linha`, permalink de blob no SHA) no rascunho é renderizada como link mrkdwn `<url|texto>` (ver `## Convenção de citações` e o passo 8a). Texto cru só quando a URL não puder ser resolvida com confiança, e sempre com a lacuna declarada.
+- **Pergunta aberta é respondida citando-a**: `> pergunta` verbatim e, logo abaixo, a resposta direta. Formato no passo 5, verificação no passo 8a.
 - **Resposta no chat é minimalista**: path do board + veredito de 1 linha. Não repetir o rascunho no chat.
 - **Um caso, um board.** Antes de criar, procurar (`## Casos multi-superfície`). Caso espalhado em várias notas é o problema que o board existe para resolver.
 - **O dossiê é o ativo.** Os 🔬 Achados sobrevivem às rodadas e são o insumo direto de `/flux:issue` quando o caso vira issue. Reprospectar o que já está ancorado é desperdício; contradizer sem riscar o antigo é perda de rastro.

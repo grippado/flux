@@ -97,13 +97,9 @@ As flags podem aparecer em qualquer posição e combinadas.
 **Seguir o protocolo de `${FLUX_ROOT}/shared/flux-context.md`.** Em resumo:
 
 1. Resolver a **âncora** (alvo primeiro, `cwd` depois — ver `${FLUX_ROOT}/shared/flux-context.md`,
-   seção "Qual é a âncora") e procurar `flux-context.json` em `.claude/` subindo a árvore a partir
-   dela:
-   ```
-   <cwd>/.claude/flux-context.json
-   <parent>/.claude/flux-context.json
-   ...
-   ```
+   seção "Qual é a âncora") e procurar `flux-context.json` subindo a árvore a partir dela, na ordem
+   da seção "O manifesto" de `${FLUX_ROOT}/shared/flux-context.md` (em cada nível, `.claude/` antes de
+   `.cursor/`; o nível mais fundo vence, qualquer que seja o diretório que o abriga).
 
 2. Se encontrar (perfil declarado), extrair:
    - `HOLISTIC` = `holistic_reviewer`
@@ -115,15 +111,15 @@ As flags podem aparecer em qualquer posição e combinadas.
    - `KITS` = `kits` (caminhos locais de kit; origem 1 do `KIT_ROOTS`, Passo 1d do preflight, opcional)
    - `REPOS` = `repos` (lista de repos conhecidos do contexto)
    - `LINEAR_TOKEN_ENV` = `linear_token_env` e `SECRETS_FILE` = `secrets_file` (leitura da issue por API, `${FLUX_ROOT}/shared/api-first.md`; ausentes = `LINEAR_API_KEY` e `~/.secrets`)
-   - `WORKSPACE_ROOT` = pai do diretório `.claude/` onde o manifesto foi encontrado
-     (ex.: manifesto em `<raiz>/.claude/flux-context.json` → `WORKSPACE_ROOT=<raiz>`)
+   - `WORKSPACE_ROOT` = `workspace_root`; sem o campo, o pai do diretório (`.claude/` ou `.cursor/`)
+     onde o manifesto foi encontrado (ex.: manifesto em `<raiz>/.cursor/` → `WORKSPACE_ROOT=<raiz>`)
 
 3. Se não encontrar (perfil genérico):
    - `HOLISTIC` = genérico da família pela cascata do preflight (Passo 3), nunca um nome fixo
    - `VAULT_ROOT` = não persiste por default; `--board <path>` ou criar em `pwd`
    - `VAULT_CTX` = `generic`
    - `NO_EMDASH` = `false`
-   - `SPECIALISTS_ROOT` = `<repo-checkout>/.claude/agents/reviewer.md` (override local)
+   - `SPECIALISTS_ROOT` = o default de `specialists_root` da seção "Perfil genérico (sem manifesto)" de `${FLUX_ROOT}/shared/flux-context.md`
    - `REPOS` = [] (descoberta dinâmica a partir dos repos no workspace)
    - `WORKSPACE_ROOT` = `pwd`
 
@@ -186,7 +182,7 @@ git -C <WORKSPACE_ROOT>/<repo> worktree list   # inspecionar worktrees já exist
 
 A worktree dedicada à `headRefName` de cada PR **não precisa existir agora**: quando o delivery iterar a PR (fase 4), o `/flux:iterate` a resolve/cria via `${FLUX_ROOT}/shared/worktree-discipline.md`. O que trava é faltar o **checkout do repo** em si: se o repo não estiver clonado sob `WORKSPACE_ROOT`, registre a PR no board como `sem-checkout` e siga (o iterate dela fica bloqueado até o repo existir localmente). PRs já `MERGED` entram no board como contexto (não são acionáveis) — mas ENTRAM.
 
-**Re-descoberta a cada tick do watch (seção 6):** PRs de follow-up/hotfix podem aparecer DEPOIS da descoberta inicial, inclusive já mergeadas por outro contexto. Rode a descoberta primária de novo em todo tick; qualquer PR nova — mergeada ou não — entra no painel, gera linha `descoberta` na Timeline de Eventos Relevantes e é anunciada no chat.
+**Re-descoberta a cada tick do watch (seção 6):** PRs de follow-up/hotfix podem aparecer DEPOIS da descoberta inicial, inclusive já mergeadas por outro contexto. Rode a descoberta primária de novo em todo tick; qualquer PR nova — mergeada ou não — entra no painel, gera linha `descoberta` na Timeline e é anunciada no chat.
 
 Se nenhuma PR acionável, avise e termine.
 
@@ -257,9 +253,8 @@ artefato que um delivery normal, e o board não teria como registrar a diferenç
 
 O `--auto` pula confirmação (o subagente não tem canal com o usuário — sem ele o iterate trava);
 o `--once` garante que o watch é do delivery (consolidado), não N watches por PR; o
-`--parent-board` passa o caminho DESTE board de delivery para o iterate, que então (a) marca no
-board de iterate filho que ele nasceu de um delivery, com link reverso, e (b) permite fechar o
-cross-link. PRs em `hold` NÃO entram no iterate automático até serem liberadas (registre o motivo
+`--parent-board` passa o caminho DESTE board para o iterate, que então não escreve board e devolve
+o delta da PR para o escritor único deste. PRs em `hold` NÃO entram no iterate automático até serem liberadas (registre o motivo
 no board).
 
 **PRs de repos diferentes são despachadas em paralelo** (um Task por PR, todos na mesma mensagem).
@@ -270,13 +265,17 @@ literalmente este retorno, e nada além dele:
 
 ```
 - pr: <owner/repo#N>
-- iterateBoard: <path do board de iterate filho, ou n/d>
+- delta: <até 5 linhas de Timeline + resumo da rodada em até 10 linhas, com links; o escritor único grava>
 - headSha: <sha após o push, ou inalterado>
 - threads: <resolvidas>/<total>
 - issueComments: <respondidos>/<acionáveis>   # top-level, não vêm no reviewThreads
 - ci: <passing | failing | pending | n/d>
 - mergeable: <MERGEABLE | CONFLICTING | UNKNOWN>
-- conflito: <n/a | resolvido:<rebase|merge> | bloqueado:<semantico|terceiro|no-rebase|abortado>>
+- conflito: <n/a | resolvido:<rebase|merge> | bloqueado:<semantico|terceiro|no-rebase|abortado|gate-vermelho|lease-recusado|worktree-retida>>
+- headShaAntes / headShaDepois: <sha antes / depois do push da resolução>   # só com conflito: resolvido:*
+- revListAntes / revListDepois: <atrás>/<à frente> de git rev-list --left-right --count "origin/$BASE...origin/$BRANCH", antes / depois   # só com conflito: resolvido:*
+- arquivosResolvidos: <uma linha por arquivo: path, decisão em poucas palavras>  # com conflito: resolvido:* ou bloqueado:gate-vermelho|lease-recusado
+- gates: <por gate: ok|vermelho|n/a; n/a nunca vira ok>                          # com conflito: resolvido:* ou bloqueado:gate-vermelho|lease-recusado
 - isDraft: <true|false>
 - pushed: <true|false>
 - bloqueios: <lista curta, ou nenhum>
@@ -291,10 +290,7 @@ Proibido no retorno: diffs, conteúdo de arquivo, log de CI cru, transcrição d
 O contexto principal **não relê** os arquivos que o subagente tocou para conferir — confia no
 retorno; se precisar de verificação, despacha outro subagente.
 
-**Capturar o board filho:** o path vem no campo `iterateBoard` do retorno. Registre-o em
-`prs[].iterateBoard` no estado do delivery e reflita a linha correspondente na seção
-**🔗 Boards de iterate por PR** do board (e em `iterate_boards:` no frontmatter). Se a PR ainda
-não gerou board de iterate: `n/d`.
+**Gravar o delta do filho:** o iterate despachado com `--parent-board` não escreve board; ele devolve o delta da PR (até 5 linhas de Timeline e o resumo da rodada), que vira a seção `## 🔁 iterate · PR #N`. Quem grava é o escritor único deste board (o board-keeper com watch, a main com `--once`). Se a PR já tinha board de outro caso (achado por `case_keys`), linkar com wikilink em **🔗 Boards relacionados**; senão, `n/d`.
 
 > Herdam do iterate: verificação contra código real, formatação markdown das réplicas, convenção de commit por repo (atenção ao commitlint: alguns repos rejeitam emoji prefix), e o guardrail de thread humana `needs-discussion`.
 
@@ -304,7 +300,7 @@ não gerou board de iterate: `n/d`.
 
 **Agrupamento:** se mais de uma PR da MESMA issue/ticket vira `ready for review` no mesmo tick, agrupe todas num ÚNICO pedido de review.
 
-Abra um GATE (`${FLUX_ROOT}/shared/hitl.md`), single-select:
+Abra um GATE (`${FLUX_ROOT}/shared/hitl.md`), single-select, com o renderer de `${FLUX_ROOT}/shared/hitl.md`, "Auto-resolução por tempo".
 
 - **Header:** `Pedir review?`
 - **Question:** `{N} PR(s) da entrega saíram de draft e estão prontas pra review: {lista "#PR (repo)"}. Postar pedido no Slack?`
@@ -325,21 +321,13 @@ A linha `cc @<time>` **só aparece quando o post vai para `#code-review`** — n
 
 **Descobrir canal do time e handle de cc:** inferir o squad a partir do time Linear da issue ou de memória salva. Não existe mapeamento confiável automatizado repo/squad → canal/handle; se não souber com confiança, **perguntar ao usuário** antes de postar — nunca adivinhar um nome de canal Slack.
 
-Após postar, registrar o canal usado e o link da mensagem no board (Timeline de Eventos Relevantes, tipo `review`). **Registro no estado:** cada PR em `prs[]` ganha os campos `wasDraft`, `reviewRequestedAt` e `reviewRequestedChannel` (para não perguntar de novo na mesma PR).
+Após postar, registrar o canal usado e o link da mensagem no board (Timeline, tipo `review`). **Registro no estado:** cada PR em `prs[]` ganha os campos `wasDraft`, `reviewRequestedAt` e `reviewRequestedChannel` (para não perguntar de novo na mesma PR).
 
 ### 5. Board no vault (nota viva)
 
-**Escritor único.** Com o watch ligado (default), o board é mantido por um **board-keeper** — subagente nomeado, criado junto com o board e retomado por `SendMessage` a cada tick com o delta. Ver a seção do board-keeper em `${FLUX_ROOT}/shared/fanout-discipline.md`: contrato do delta, retorno de uma linha, guardrails e fallback. O keeper é dono **só deste** board; os boards de iterate filhos continuam sendo escritos pelos próprios filhos (a main só registra o path que veio no retorno). Com `--once`, não criar keeper.
+**Escritor único.** Com o watch ligado (default), o board é mantido por um **board-keeper** — subagente nomeado, criado junto com o board e retomado por `SendMessage` a cada tick com o delta. Ver a seção do board-keeper em `${FLUX_ROOT}/shared/fanout-discipline.md`: contrato do delta, retorno de uma linha, guardrails e fallback. O keeper é dono **só deste** board, e é ele que grava o delta que cada iterate filho devolve (o filho, com `--parent-board`, não escreve board). Com `--once`, não criar keeper.
 
-Crie (ou assuma via `--board`) a nota em `<VAULT_ROOT>/0-inbox/YYYY-MM-DD-HHMM-flux-land-<slug>.md` **logo após a descoberta (fase 2), não no fim**. Já na criação, escreva o painel de status (mesmo que várias colunas comecem vazias/`pending`) e **anuncie o caminho no chat**. Nunca duplique um board existente da mesma entrega: se já houver (ou `--board` apontar), atualize-o.
-
-Frontmatter: segue o template compartilhado (`type: flux-land`), com os campos `issues: [...]`, `repos: [...]`, `iterate_boards: [...]` (paths dos boards de iterate filhos, preenchidos conforme nascem), `context: <VAULT_CTX>` e `pending_organize: true`.
-
-**O formato do board é fonte única compartilhada:** siga o template em
-`${FLUX_ROOT}/shared/board-template.md`, **perfil multi-PR** (`type: flux-land` — canônico no schema do vault,
-painel com N linhas — uma por PR da entrega). Todas as seções (Frontmatter → H1+TLDR → 🎯 Próximo Movimento
-→ 📊 Painel → ⏰ Timeline Verbosa → 📅 Timeline de Eventos Relevantes → ✅ Ação/Continuidade), a legenda de
-ícones de STATUS do painel (🟣🟢🔒🔗🟡🔧 — nota: esta legenda é de STATUS de PR no board, não os badges de findings do review-legend.md), a regra de ouro do painel ("o painel é a única tabela de status de PR") e a disciplina de carimbo de data vivem lá e valem aqui sem repetição. Editar o formato = editar aquele arquivo.
+**Resolver o board** conforme `${FLUX_ROOT}/shared/board-template.md`, "Resolver o board", **logo após a descoberta (fase 2), não no fim**: o desta sessão; senão o da entrega, pela chave própria `land:<IDs das issues>` (os boards achados pelo `pr:` ou `ticket:` de cada PR são de outros casos e entram em 🔗 Boards relacionados); senão um novo em `<VAULT_ROOT>/0-inbox/YYYY-MM-DD-HHMM-flux-land-<slug>.md`, **perfil multi-PR** (`type: flux-land`, `generator: "flux-land"`, painel com uma linha por PR). `--board <path>` pula a resolução e assume aquele board. Já na criação, escrever o painel e **anunciar o caminho no chat**. Frontmatter, seções, legendas e carimbo de data vivem no template, mais `issues: [...]` e `repos: [...]`.
 
 **Específico do delivery (além do que o template define):**
 
@@ -347,7 +335,7 @@ painel com N linhas — uma por PR da entrega). Todas as seções (Frontmatter �
 - **Issue comments contam, e o `reviewThreads` não os traz.** Rode SEMPRE, junto, `gh api repos/<owner>/<repo>/issues/<n>/comments`, descarte ecos de bot (CI, sincronização de ticket, reviewer automático sem achado) e conte os de terceiros ainda sem réplica. O painel reporta os dois universos, `threads <res>/<tot> · comments <resp>/<acion>`, nunca só as threads. Uma PR com `12/12` threads e um comentário humano intocado **não está assentada**, e chamá-la de assentada é erro de fato no board. Isto já aconteceu (PR #238 do `technical-refining`, comentário do revisor parado dois dias enquanto o painel dizia 12/12).
 - **Ao despachar o iterate de uma PR (fase 4), não diga ao subagente qual é o alvo da rodada.** Passe o estado observado como contexto, mas deixe a triagem com ele. Enunciar "as N threads abertas do bot são o alvo" faz o subagente parar exatamente ali e ignorar o que estiver fora daquela contagem — foi assim que o comentário do #238 passou batido.
 - **Abaixo do painel, em prosa** (não tabelas novas): ordem de merge, grafo de bloqueio (`#B ⟵ bloqueada por #A` + motivo), contagem por repo, métricas agregadas, análise de segurança de subida (por PR, veredito da fase 3 com evidência `arquivo:linha`) e go/no-go corrente (ou `🏁 DONE`).
-- **🔗 Boards de iterate por PR** (seção 7-bis do template): lista em prosa, um item por PR, linkando o board de iterate filho gerado pela fase 4. PR cujo iterate ainda não rodou: `n/d (iterate ainda não rodou nesta PR)`.
+- **🔗 Boards relacionados**: um item por PR que já tem board de outro caso, com o wikilink dele; as rodadas desta entrega ficam na seção de cada PR, neste board.
 - **Discrepância GitHub × board:** se uma PR `🔒 HITL` mergear sem o board ter registrado a validação humana, não apague o rastro — registre no veredito da linha e sinalize no Próximo Movimento como confirmação retroativa: o board não vê validações feitas fora do GitHub.
 
 ### 6. Watch consolidado (default; `--once` desliga)
@@ -364,8 +352,7 @@ painel com N linhas — uma por PR da entrega). Todas as seções (Frontmatter �
   "prs": [
     { "repo": "<ORG>/backoffice-bff", "number": 1054, "worktree": "...",
       "lastHeadSha": "", "lastCiConclusion": "null", "resolvedThreadIds": [], "iterateRounds": 0, "verdict": "safe-solo",
-      "wasDraft": true, "reviewRequestedAt": null, "reviewRequestedChannel": null,
-      "iterateBoard": null }
+      "wasDraft": true, "reviewRequestedAt": null, "reviewRequestedChannel": null }
   ],
   "order": ["#1054", "#8057", "#1157"],
   "quietTicks": 0,
@@ -375,7 +362,7 @@ painel com N linhas — uma por PR da entrega). Todas as seções (Frontmatter �
 ```
 
 Cada **tick**:
-1. **Re-descoberta** (seção 1, descoberta primária por conteúdo): rode de novo para cada ticket-id da entrega. Compare com `prs[]` do estado — qualquer PR nova (mergeada ou não) entra no painel, gera linha `descoberta` na Timeline de Eventos Relevantes e é anunciada no chat.
+1. **Re-descoberta** (seção 1, descoberta primária por conteúdo): rode de novo para cada ticket-id da entrega. Compare com `prs[]` do estado — qualquer PR nova (mergeada ou não) entra no painel, gera linha `descoberta` na Timeline e é anunciada no chat.
 2. Para cada PR (incluindo recém-descobertas): mini-tick (estado da PR, CI agregado via `gh pr checks`,
    delta de threads via GraphQL `reviewThreads` filtrando `resolvedThreadIds`, **e delta de issue comments**
    via `gh api repos/<owner>/<repo>/issues/<n>/comments` filtrando os já respondidos — o `reviewThreads`
@@ -391,11 +378,11 @@ Cada **tick**:
    go/no-go que diz "CI vermelho, causa desconhecida" quando a causa é consultável é um go/no-go
    pior do que precisa ser. Sem manifesto/token: degradação declarada por `quality-gate-api.md`,
    o go/no-go inclui o aviso e reporta CI vermelho com link do log.
-3. Se há delta de threads numa PR → despachar **um subagente** para rodar `${FLUX_CMD}iterate <url> --auto --once` só nela (fase 4: nunca inline, mesmo no watch — o tick é onde o custo se acumula tick após tick); atualizar `resolvedThreadIds`/`lastHeadSha` a partir do retorno curto e **incrementar `iterateRounds`** dessa PR.
+3. Se há delta de threads numa PR → despachar **um subagente** para rodar `${FLUX_CMD}iterate <url> --auto --once --parent-board "<path deste board>"` só nela (fase 4: nunca inline, mesmo no watch — o tick é onde o custo se acumula tick após tick); atualizar `resolvedThreadIds`/`lastHeadSha` a partir do retorno curto e **incrementar `iterateRounds`** dessa PR.
 3b. **Checar transição de draft** (compare `isDraft` atual com `wasDraft` salvo). Se alguma PR virou `ready for review` neste tick, dispare a pergunta do passo 4b (agrupando por ticket) antes de seguir. Atualize `wasDraft` para o valor atual de todas as PRs.
 4. Se algum head/base mudou → recomputar ordem/regressão afetada (fases 2–3) só do que mudou.
-5. Recomputar as métricas do painel e mandar o **delta do tick ao board-keeper** por `SendMessage` (contrato do delta em `fanout-discipline.md`); é ele que atualiza o **painel no topo do board** + próximo movimento + go/no-go. A main não relê o board nem o reescreve. **Rolar o carimbo de data em TODO tick** (mesmo tick sem mudança): frontmatter `updated:`, o TLDR/"Última atualização" e o timestamp no título do painel, todos para o horário local corrente. Atualizar o estado (`lastTickAt`).
-6. **Se este tick teve algo substantivo** (PR nova, PR mergeada, rodada fechada, conflito resolvido, mudança de CI relevante), acrescentar linha na **Timeline de Eventos Relevantes** + parágrafo correspondente na Timeline Verbosa. Um tick "quiet" (nada mudou) não gera linha na tabela de eventos.
+5. Recomputar as métricas do painel e mandar o **delta do tick ao board-keeper** por `SendMessage` (contrato do delta em `fanout-discipline.md`); é ele que atualiza o **painel no topo do board** + próximo movimento + go/no-go. A main não relê o board nem o reescreve. **Rolar o carimbo de data em TODO tick** (mesmo tick sem mudança): frontmatter `updated:` e o `**Agora:**` do TL;DR, com a mesma leitura de `date`. Atualizar o estado (`lastTickAt`).
+6. **Se este tick teve algo substantivo** (PR nova, PR mergeada, rodada fechada, conflito resolvido, mudança de CI relevante), acrescentar linha na **Timeline**, com o detalhe na seção da PR. Tick sem novidade não gera linha.
 7. Reagendar com `ScheduleWakeup` (mesmo input do comando), cadência pelo agregado:
    - Qualquer PR com **CI rodando** ou **rodada recém-fechada** → **270s**.
    - Todas verdes + zero threads (quiet) → **1200s**.
@@ -405,7 +392,7 @@ Cada **tick**:
 - Todas as PRs `MERGED`/`CLOSED`.
 - **Assentou**: todas merge-ready (CI verde + zero threads + **`mergeable == MERGEABLE`** + veredito `safe`/`needs-order` resolvido) por **2 ticks** (`quietTicks >= 2`) → emitir **go/no-go final** com a ordem e encerrar.
 
-> **Conflito com a base é `no-go` por PR, não detalhe de merge.** O `mergeable` já vem na descoberta (fase 1); uma PR `CONFLICTING` **não** é merge-ready, e o gate quem aplica é o `/flux:iterate` da fase 4 dentro do subagente daquela PR (passo 2b dele, protocolo em `${FLUX_ROOT}/shared/merge-conflict-gate.md`). O land não resolve conflito por conta própria: ele lê o retorno do iterate, marca a PR como `hold` no painel quando o gate ficou em modo degradado, e nunca emite `go` para PR conflitante. Numa entrega, isso é ainda mais crítico que numa PR só: a ordem de merge existe justamente porque mergear a #A muda a base da #B, então uma #B já conflitante tende a piorar a cada merge do lote.
+> **Conflito com a base é `no-go` por PR, não detalhe de merge.** O `mergeable` já vem na descoberta (fase 1); uma PR `CONFLICTING` **não** é merge-ready, e o gate quem aplica é o `${FLUX_CMD}iterate` da fase 4 dentro do subagente daquela PR (passo 2b dele, protocolo em `${FLUX_ROOT}/shared/merge-conflict-gate.md`). O land não resolve conflito por conta própria. O `${FLUX_CMD}iterate` despachado aqui roda sem `--no-rebase`, então a resolução mecânica sai publicada nas condições da seção 5 do shared, sem gate humano; o relato chega pelos campos `headShaAntes`/`headShaDepois`, `revListAntes`/`revListDepois`, `arquivosResolvidos` e `gates` do contrato da fase 4 e é gravado no board do land, que sempre existe (o Step 0 cai em `--board` ou cria o board no `pwd` quando não há `VAULT_ROOT`). O land lê esse retorno, marca a PR como `hold` no painel quando o gate ficou em modo degradado, e nunca emite `go` para PR conflitante. Numa entrega, isso é ainda mais crítico que numa PR só: a ordem de merge existe justamente porque mergear a #A muda a base da #B, então uma #B já conflitante tende a piorar a cada merge do lote.
 - Limite de segurança: `>~6h` sem assentar → encerrar avisando (provável discussão humana/CI cronicamente vermelho).
 - Usuário interrompe.
 
