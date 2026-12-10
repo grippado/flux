@@ -34,6 +34,7 @@ it uses your credentials and speaks to the services you already use:
 |------|-----------------|
 | `git`, `gh` | your Git remote, typically GitHub |
 | MCP servers you configured | only the services you connected, such as an issue tracker or a chat workspace |
+| the web reading tool of your harness | only the web URLs you include when you run `prospect`, opened as you sent them, including redirects issued by that server (which may lead to another host); it does not search the web or follow links found in pages |
 | the model provider of your harness | the conversation itself, under that provider's own terms |
 
 Flux adds nothing to those requests and routes nothing through any service of its
