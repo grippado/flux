@@ -363,10 +363,17 @@ continua. Depois desse filtro, o `abertos` do grupo é a soma do `abertos` dos r
 agrupamento em `enderecado` e `aguardando` continua vindo do iterate); grupo vazio não gera preview nem
 pergunta.
 
-**Pendente reabre.** Revisor com `pendente` volta a esta fase no próximo ponto interativo: no início do
-tick seguinte do watch (seção 6, passo 0), mesmo sem iterate novo naquela PR, com o `grupo` e o
-`abertos` gravados, refazendo o preview. Iterate novo que traga o mesmo revisor troca a entrada pela do
-round novo. Com `--once` não há tick seguinte: o pendente fica no estado e no relatório final.
+**Pendente reabre, sem limite.** Revisor com `pendente` é reapresentado em **toda** rodada do land, sem
+limite de tentativas e sem contador: não existe número de reaberturas depois do qual o land desiste,
+descarta o pendente ou para de perguntar. Ele só deixa de ser `pendente` quando a pergunta tem resposta
+(rascunho salvo ou `Agora não`), ou quando um iterate novo traz o mesmo revisor e troca a entrada pela
+do round novo. Cada rodada é um ponto interativo novo, e o pendente volta a esta fase em todas, com o
+`grupo` e o `abertos` gravados, refazendo o preview:
+- **Com o watch:** no início de cada tick (seção 6, passo 0), mesmo sem iterate novo naquela PR.
+- **Com `--once`:** não há tick seguinte nesta invocação. O pendente fica no estado do delivery e no
+  relatório final, e é reapresentado no início da próxima invocação do land sobre a mesma entrega, antes
+  da fase 4; cada invocação é uma rodada nova, também sem limite. Sem `VAULT_ROOT` o estado vive só na
+  sessão (seção 6) e a invocação seguinte não enxerga o pendente: o relatório final diz isso.
 
 **Preview em subagente, um por canal candidato.** O `reply` desta fase nunca roda na main
 (`${FLUX_ROOT}/shared/context-budget.md`, Regra 2): cada chamada vai a um subagente, como o iterate da
@@ -429,7 +436,7 @@ GATE seguinte; sem canal restante, o GATE não abre, os revisores daquele grupo 
 - `Agora não` → `recusado: true`, `pendente: null`;
 - `draft-pendente` (do `reply`, ou do canal já usado nesta passada) e `sem-rascunho` (do preview ou do
   salvamento) → `pendente: "draft-pendente"` ou `pendente: "sem-rascunho"`, com o motivo no board, e o
-  revisor reabre como em "Pendente reabre".
+  revisor reabre como em "Pendente reabre, sem limite".
 
 A persistência de cada GATE segue `${FLUX_ROOT}/shared/hitl.md`, "Registrar antes e depois", no board da
 entrega, pelo escritor único (seção 5). O estado do delivery é gravado também com `--once` (seção 6).
@@ -480,7 +487,7 @@ e o relatório final diz isso: um land seguinte não sabe, por exemplo, quem já
   do `${FLUX_CMD}iterate`, mais o `pendente`. Só a fase 4c grava (regra lá); nasce `{}`.
 
 Cada **tick**:
-0. **Pendentes da fase 4c:** PR com revisor em `slackNotified` com `pendente` → rodar a 4c para ele antes do resto do tick, refazendo o preview e interrompendo o watch para as perguntas (exceção do `hitl.md`, "Modo watch").
+0. **Pendentes da fase 4c:** PR com revisor em `slackNotified` com `pendente` → rodar a 4c para ele antes do resto do tick, refazendo o preview e interrompendo o watch para as perguntas (exceção do `hitl.md`, "Modo watch"). Vale em todo tick, sem limite de tentativas (fase 4c, "Pendente reabre, sem limite").
 1. **Re-descoberta** (seção 1, descoberta primária por conteúdo): rode de novo para cada ticket-id da entrega. Compare com `prs[]` do estado — qualquer PR nova (mergeada ou não) entra no painel, gera linha `descoberta` na Timeline e é anunciada no chat.
 2. Para cada PR (incluindo recém-descobertas): mini-tick (estado da PR, CI agregado via `gh pr checks`,
    delta de threads via GraphQL `reviewThreads` filtrando `resolvedThreadIds`, **e delta de issue comments**
