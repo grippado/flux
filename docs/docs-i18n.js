@@ -840,6 +840,43 @@ docsTranslations.pt[", and"] = ", e";
 docsTranslations.es[", and"] = ", y";
 docsTranslations.de[", and"] = ", und";
 
+docsTranslations.es["flag"] = "opción";
+docsTranslations.de[", …), in Markdown"] = ", …), im Markdown-Format";
+
+Object.assign(docsTranslations.pt, {
+  "A source-backed pre-brief on a vault board or in chat": "Um pré-briefing com fontes no board do vault ou no chat",
+  "CLI currently supports ten verb subcommands:": "A CLI oferece atualmente dez subcomandos de verbos:",
+  "when you have links, a thread, or a ticket to gather. With a vault, it writes a pre-briefing board; without one, it returns the pre-brief and findings in chat. It does not search the web, decide scope, or create a ticket.": "quando houver links, uma thread ou um ticket para reunir. Com um vault, o prospect grava um board de pré-briefing; sem vault, devolve o pré-briefing e os achados no chat. Não pesquisa na web, não define escopo nem cria um ticket.",
+  "When a vault is available, exploration and delivery verbs use a vault board to keep source links, evidence, decisions, and next steps together.": "Quando há um vault, os verbos de exploração e entrega usam um board para reunir links de origem, evidências, decisões e próximos passos.",
+  "produce exploration boards when a vault is available.": "produzem boards de exploração quando há um vault disponível.",
+  "A pre-briefing with source material, code findings, and gaps. When a vault is available, it is saved to an exploration board; otherwise, it is returned in chat.": "Um pré-briefing com fontes, achados no código e lacunas. Quando há um vault, ele é salvo em um board de exploração; sem vault, aparece no chat.",
+  "It writes to the vault board when one is available; otherwise, the pre-brief and findings stay in chat.": "Grava no board do vault quando ele está disponível; sem vault, o pré-briefing e os achados ficam no chat.",
+  "Pass the board path to refine or issue. Without a vault, run refine with the original request; it repeats the research.": "Passe o caminho do board para refine ou issue. Sem vault, execute refine com o pedido original; o refine vai refazer a pesquisa.",
+  "A quantified dossier with distributions, percentiles, and plausibility checks. The client/server comparison is included only when both Sentry and Datadog are queried.": "Um dossiê quantificado com distribuições, percentis e verificações de plausibilidade. A comparação entre cliente e servidor só é incluída quando se consultam Sentry e Datadog."
+});
+Object.assign(docsTranslations.es, {
+  "A source-backed pre-brief on a vault board or in chat": "Un prebriefing con fuentes en un tablero del vault o en el chat",
+  "CLI currently supports ten verb subcommands:": "La CLI admite actualmente diez subcomandos de verbos:",
+  "when you have links, a thread, or a ticket to gather. With a vault, it writes a pre-briefing board; without one, it returns the pre-brief and findings in chat. It does not search the web, decide scope, or create a ticket.": "cuando tengas enlaces, un hilo o un ticket que reunir. Con un vault, prospect guarda un tablero de prebriefing; sin él, devuelve el prebrief y los hallazgos en el chat. No busca en la web, no define el alcance ni crea tickets.",
+  "When a vault is available, exploration and delivery verbs use a vault board to keep source links, evidence, decisions, and next steps together.": "Cuando hay un vault, los verbos de exploración y entrega usan un tablero para reunir enlaces de origen, pruebas, decisiones y siguientes pasos.",
+  "produce exploration boards when a vault is available.": "producen tableros de exploración cuando hay un vault disponible.",
+  "A pre-briefing with source material, code findings, and gaps. When a vault is available, it is saved to an exploration board; otherwise, it is returned in chat.": "Un prebrief con material de origen, hallazgos en el código y lagunas. Si hay un vault, se guarda en un tablero de exploración; sin vault, aparece en el chat.",
+  "It writes to the vault board when one is available; otherwise, the pre-brief and findings stay in chat.": "Escribe en el tablero del vault cuando está disponible; sin vault, el prebrief y los hallazgos quedan en el chat.",
+  "Pass the board path to refine or issue. Without a vault, run refine with the original request; it repeats the research.": "Pasa la ruta del tablero a refine o issue. Sin vault, ejecuta refine con la solicitud original; repetirá la investigación.",
+  "A quantified dossier with distributions, percentiles, and plausibility checks. The client/server comparison is included only when both Sentry and Datadog are queried.": "Un dossier cuantificado con distribuciones, percentiles y comprobaciones de plausibilidad. La comparación entre cliente y servidor solo se incluye cuando se consultan tanto Sentry como Datadog."
+});
+Object.assign(docsTranslations.de, {
+  "A source-backed pre-brief on a vault board or in chat": "Ein quellenbasiertes Vorbriefing auf einem Vault-Board oder im Chat",
+  "CLI currently supports ten verb subcommands:": "Die CLI unterstützt derzeit zehn Unterbefehle für Verben:",
+  "when you have links, a thread, or a ticket to gather. With a vault, it writes a pre-briefing board; without one, it returns the pre-brief and findings in chat. It does not search the web, decide scope, or create a ticket.": "wenn du Links, einen Thread oder ein Ticket zusammentragen möchtest. Mit Vault speichert prospect ein Vorbriefing-Board; ohne Vault gibt es Vorbriefing und Befunde im Chat zurück. Es durchsucht nicht das Web, legt keinen Umfang fest und erstellt kein Ticket.",
+  "When a vault is available, exploration and delivery verbs use a vault board to keep source links, evidence, decisions, and next steps together.": "Wenn ein Vault verfügbar ist, verwenden Erkundungs- und Lieferverben ein Vault-Board, um Quelllinks, Belege, Entscheidungen und nächste Schritte zusammenzuhalten.",
+  "produce exploration boards when a vault is available.": "erstellen Erkundungs-Boards, wenn ein Vault verfügbar ist.",
+  "A pre-briefing with source material, code findings, and gaps. When a vault is available, it is saved to an exploration board; otherwise, it is returned in chat.": "Ein Vorbriefing mit Quellenmaterial, Code-Befunden und Lücken. Wenn ein Vault verfügbar ist, wird es auf einem Erkundungs-Board gespeichert; sonst erscheint es im Chat.",
+  "It writes to the vault board when one is available; otherwise, the pre-brief and findings stay in chat.": "Speichert im Vault-Board, wenn es verfügbar ist; sonst bleiben Vorbriefing und Befunde im Chat.",
+  "Pass the board path to refine or issue. Without a vault, run refine with the original request; it repeats the research.": "Übergib den Board-Pfad an refine oder issue. Ohne Vault führe refine mit der ursprünglichen Anfrage aus; die Recherche wird wiederholt.",
+  "A quantified dossier with distributions, percentiles, and plausibility checks. The client/server comparison is included only when both Sentry and Datadog are queried.": "Ein quantifiziertes Dossier mit Verteilungen, Perzentilen und Plausibilitätsprüfungen. Der Client-/Server-Vergleich wird nur aufgenommen, wenn sowohl Sentry als auch Datadog abgefragt werden."
+});
+
 const docsLocaleNames = { en: "en", pt: "pt-BR", es: "es", de: "de" };
 const docsMeta = {
   en: { title: "Flux — Docs", description: "Flux documentation: the CLI in depth, and the verbs of the family.", language: "Language", menu: "Menu", home: "Flux home", nav: "Main navigation", docsNav: "Docs navigation", theme: "Toggle color theme" },

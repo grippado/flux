@@ -122,7 +122,7 @@
         <p>Flux is a family of skills for moving work from context to delivery. Start with the outcome you need. Each verb does one job and hands a named artifact or decision to the next step.</p>
         <table>
           <tr><th>When you need to…</th><th>Start with</th><th>It gives you</th></tr>
-          <tr><td>Gather what is already known about an idea</td><td><a href="#v-prospect"><code>prospect</code></a></td><td>A source-backed pre-brief on a vault board</td></tr>
+          <tr><td>Gather what is already known about an idea</td><td><a href="#v-prospect"><code>prospect</code></a></td><td>A source-backed pre-brief on a vault board or in chat</td></tr>
           <tr><td>Measure an issue in production</td><td><a href="#v-probe"><code>probe</code></a></td><td>A quantified telemetry dossier</td></tr>
           <tr><td>Decide scope and split a feature</td><td><a href="#v-refine"><code>refine</code></a></td><td>A PRD, TRD, and ordered slices</td></tr>
           <tr><td>Turn a request into a tracker ticket</td><td><a href="#v-issue"><code>issue</code></a></td><td>A code-grounded draft, then a ticket after approval</td></tr>
@@ -135,12 +135,12 @@
           <tr><td>Follow a work case in Slack</td><td><a href="#v-reply"><code>reply</code></a></td><td>A verified answer draft and a case board</td></tr>
           <tr><td>Prepare a repo or machine for Flux</td><td><a href="#v-equip"><code>equip</code></a> / <a href="#v-map"><code>map</code></a></td><td>Missing execution and review setup, or an inventory</td></tr>
         </table>
-        <div class="callout"><p><b>Invocation note.</b> Examples below use Claude Code's skill form, such as <code>/flux:review</code>. Cursor and Codex expose the installed skill names through their own interfaces. The <code>flux</code> CLI currently supports ten subcommands: <code>review</code>, <code>refine</code>, <code>issue</code>, <code>build</code>, <code>peek</code>, <code>iterate</code>, <code>land</code>, <code>reply</code>, <code>map</code>, and <code>equip</code>. <code>prospect</code>, <code>probe</code>, and <code>chain</code> are skills, not CLI subcommands.</p></div>
+        <div class="callout"><p><b>Invocation note.</b> Examples below use Claude Code's skill form, such as <code>/flux:review</code>. Cursor and Codex expose the installed skill names through their own interfaces. The <code>flux</code> CLI currently supports ten verb subcommands: <code>review</code>, <code>refine</code>, <code>issue</code>, <code>build</code>, <code>peek</code>, <code>iterate</code>, <code>land</code>, <code>reply</code>, <code>map</code>, and <code>equip</code>. <code>prospect</code>, <code>probe</code>, and <code>chain</code> are skills, not CLI subcommands.</p></div>
 
         <h2 id="journeys">Common journeys</h2>
         <h3>From an idea to a pull request</h3>
         <ol>
-          <li><strong>Optional context:</strong> run <a href="#v-prospect"><code>prospect</code></a> when you have links, a thread, or a ticket to gather. It writes a pre-briefing board; it does not search the web, decide scope, or create a ticket.</li>
+          <li><strong>Optional context:</strong> run <a href="#v-prospect"><code>prospect</code></a> when you have links, a thread, or a ticket to gather. With a vault, it writes a pre-briefing board; without one, it returns the pre-brief and findings in chat. It does not search the web, decide scope, or create a ticket.</li>
           <li><strong>Decide the shape:</strong> pass the board path to <a href="#v-refine"><code>refine</code></a> when you need a PRD, technical plan, and slices. Skip it when the scope is already clear.</li>
           <li><strong>Create the work item:</strong> pass the source or board to <a href="#v-issue"><code>issue</code></a>. Review the draft, then approve the Linear creation gate.</li>
           <li><strong>Implement:</strong> give <a href="#v-build"><code>build</code></a> the repo and ticket. It prepares a branch and worktree, uses that repo's execution engine, and opens a draft PR.</li>
@@ -153,9 +153,9 @@
         <p>Use <code>peek</code> for a fast, read-only opinion; <code>review</code> for findings that are reconciled and saved; and <code>iterate</code> to verify and resolve the open loop on one PR. Use <code>chain</code> only when its supported sequence fits; the human gates inside each verb still apply.</p>
 
         <h2 id="boards">Boards and handoffs</h2>
-        <p>Exploration and delivery verbs use a vault board to keep source links, evidence, decisions, and next steps together. When a verb returns a board path, pass that exact path to the next skill. The next skill rereads the board as its source of truth; Flux does not silently turn every suggested handoff into an automatic run.</p>
+        <p>When a vault is available, exploration and delivery verbs use a vault board to keep source links, evidence, decisions, and next steps together. When a verb returns a board path, pass that exact path to the next skill. The next skill rereads the board as its source of truth; Flux does not silently turn every suggested handoff into an automatic run.</p>
         <ul>
-          <li><code>prospect</code>, <code>probe</code>, and <code>refine</code> produce exploration boards. <code>issue</code> reads those boards and adds the ticket identity after creation.</li>
+          <li><code>prospect</code>, <code>probe</code>, and <code>refine</code> produce exploration boards when a vault is available. <code>issue</code> reads those boards and adds the ticket identity after creation.</li>
           <li><code>build</code> adds the pull request to the case. <code>review</code> and <code>iterate</code> record their work on the relevant board when a vault is available.</li>
           <li><code>land</code> has a delivery board for the PR set. <code>reply</code> keeps a conversation board as a Slack case moves across surfaces.</li>
           <li>Boards can be resumed in a later session. They preserve evidence and decisions; they are not a substitute for the live Linear issue, PR, telemetry, or Slack thread.</li>
@@ -411,11 +411,11 @@ Host production
           <pre><code>/flux:prospect "Add CSV export to billing reports" --repo billing</code></pre>
           <dl>
             <dt>Receives</dt><dd>An idea, Slack permalink, PR URL, or ticket; optional repo and supplied web links.</dd>
-            <dt>Produces</dt><dd>A pre-briefing with source material, code findings, and gaps on an exploration board.</dd>
-            <dt>Writes</dt><dd>The vault board.</dd>
+            <dt>Produces</dt><dd>A pre-briefing with source material, code findings, and gaps. When a vault is available, it is saved to an exploration board; otherwise, it is returned in chat.</dd>
+            <dt>Writes</dt><dd>It writes to the vault board when one is available; otherwise, the pre-brief and findings stay in chat.</dd>
             <dt>Limits</dt><dd>Reads links you provide; does not search the web, write a PRD or TRD, decide scope, or create an issue.</dd>
             <dt>Human step</dt><dd>Choose a repo if the request does not identify one; inspect the gathered evidence.</dd>
-            <dt>Handoff</dt><dd>Pass the board path to <code>refine</code> or directly to <code>issue</code>.</dd>
+            <dt>Handoff</dt><dd>Pass the board path to refine or issue. Without a vault, run refine with the original request; it repeats the research.</dd>
           </dl>
         </div>
 
@@ -425,7 +425,7 @@ Host production
           <pre><code>/flux:probe https://acme.sentry.io/issues/7666833805/ --repo billing</code></pre>
           <dl>
             <dt>Receives</dt><dd>Sentry issue IDs or URLs, Datadog queries or URLs, and optional repo, time window, sample, or service filters.</dd>
-            <dt>Produces</dt><dd>A quantified dossier with distributions, percentiles, plausibility checks, and client/server comparison.</dd>
+            <dt>Produces</dt><dd>A quantified dossier with distributions, percentiles, and plausibility checks. The client/server comparison is included only when both Sentry and Datadog are queried.</dd>
             <dt>Writes</dt><dd>The vault board.</dd>
             <dt>Limits</dt><dd>Does not resolve, assign, or comment on telemetry; does not create an issue or post to Slack. It is not a <code>flux</code> CLI subcommand.</dd>
             <dt>Human step</dt><dd>Choose what to do with the evidence; the report does not turn a signal into a ticket by itself.</dd>
