@@ -313,7 +313,7 @@ O answerer retorna `JULGAMENTO` (`responder|reagir|nada` + emoji se `reagir`), `
 
 ### 6. Carimbo de veredito
 
-Invocar `Skill(maria-bonita)` uma vez para carimbar o veredito de 1 linha no chat e sanity-check do corte `responder/reagir/nada`. É a voz de fechamento; não duplica a lógica (que já vive no answerer), só confirma e dá o tom.
+Carimbar uma vez, no chat, o veredito de 1 linha e fazer o sanity-check do corte `responder/reagir/nada`. É a voz de fechamento; não duplica a lógica (que já vive no answerer), só confirma e dá o tom.
 
 ### 7. Criar / atualizar o board
 

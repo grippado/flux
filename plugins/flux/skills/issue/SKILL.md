@@ -90,7 +90,7 @@ Se nenhum repo for identificável, perguntar ao usuário qual repo é o alvo (n�
 Resolver conforme `${FLUX_ROOT}/shared/board-template.md`, "Resolver o board": o board desta sessão
 (o `refine` ou o `probe` que rodaram antes nesta sessão já o abriram); senão o do caso, pela
 `case_key` `source:<SOURCE normalizado>`, nos dois lugares (`<VAULT_ROOT>/0-inbox/` e
-`<VAULT_CTX_ROOT>/`, onde o `/organize` pode já tê-lo promovido); senão um novo no Step 1-ter.
+`<VAULT_CTX_ROOT>/`, para onde a triagem do vault pode já tê-lo promovido); senão um novo no Step 1-ter.
 
 A forma normalizada da chave está na tabela de `case_keys` do template. Casou parcialmente (mesmo repo
 e tema, slug diferente) ou mais de um candidato: **GATE** (`${FLUX_ROOT}/shared/hitl.md`) perguntando
