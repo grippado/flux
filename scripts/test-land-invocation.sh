@@ -158,7 +158,7 @@ chmod 700 "$WORK/ro"
 seed "$WORK/h-mode.json"
 chmod 644 "$WORK/h-mode.json"
 run --state "$WORK/h-mode.json"
-t_eq "h: modo do estado continua 644" 644 "$(stat -f %Lp "$WORK/h-mode.json" 2> /dev/null || stat -c %a "$WORK/h-mode.json")"
+t_eq "h: modo do estado continua 644" 644 "$(stat -c %a "$WORK/h-mode.json" 2> /dev/null || stat -f %Lp "$WORK/h-mode.json")"
 
 if [[ "$ID_A" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]]; then ok "id cunhado casa o formato"; else bad "id cunhado casa o formato" "$ID_A"; fi
 
