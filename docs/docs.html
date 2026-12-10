@@ -141,21 +141,21 @@
         <h3>From an idea to a pull request</h3>
         <ol>
           <li><strong>Optional context:</strong> run <a href="#v-prospect"><code>prospect</code></a> when you have links, a thread, or a ticket to gather. With a vault, it writes a pre-briefing board; without one, it returns the pre-brief and findings in chat. It does not search the web, decide scope, or create a ticket.</li>
-          <li><strong>Decide the shape:</strong> pass the board path to <a href="#v-refine"><code>refine</code></a> when you need a PRD, technical plan, and slices. Skip it when the scope is already clear.</li>
+          <li><strong>Decide the shape:</strong> pass the board path to <a href="#v-refine"><code>refine</code></a> when a board path is available and you need a PRD, technical plan, and slices. Without a vault, run refine with the original request; it repeats the research. Skip it when the scope is already clear.</li>
           <li><strong>Create the work item:</strong> pass the source or board to <a href="#v-issue"><code>issue</code></a>. Review the draft, then approve the Linear creation gate.</li>
           <li><strong>Implement:</strong> give <a href="#v-build"><code>build</code></a> the repo and ticket. It prepares a branch and worktree, uses that repo's execution engine, and opens a draft PR.</li>
           <li><strong>Review and close:</strong> use <a href="#v-peek"><code>peek</code></a> for a quick read or <a href="#v-review"><code>review</code></a> for the formal review. Use <a href="#v-iterate"><code>iterate</code></a> to handle one PR's findings and CI. A person merges it.</li>
           <li><strong>Coordinate a set:</strong> use <a href="#v-land"><code>land</code></a> when the delivery has multiple related PRs. It recommends readiness and order; it never merges.</li>
         </ol>
         <h3>Investigate a production issue</h3>
-        <p>Use <a href="#v-probe"><code>probe</code></a> with Sentry or Datadog targets to measure what is happening. Pass its board to <a href="#v-issue"><code>issue</code></a> when the evidence supports actionable work. The telemetry source remains unchanged.</p>
+        <p>Use <a href="#v-probe"><code>probe</code></a> with Sentry or Datadog targets to measure what is happening. With a vault, pass its board to <a href="#v-issue"><code>issue</code></a> when the evidence supports actionable work. Without a vault, the dossier is returned in chat and the next verb repeats the collection. The telemetry source remains unchanged.</p>
         <h3>Review a pull request</h3>
         <p>Use <code>peek</code> for a fast, read-only opinion; <code>review</code> for findings that are reconciled and saved; and <code>iterate</code> to verify and resolve the open loop on one PR. Use <code>chain</code> only when its supported sequence fits; the human gates inside each verb still apply.</p>
 
         <h2 id="boards">Boards and handoffs</h2>
         <p>When a vault is available, exploration and delivery verbs use a vault board to keep source links, evidence, decisions, and next steps together. When a verb returns a board path, pass that exact path to the next skill. The next skill rereads the board as its source of truth; Flux does not silently turn every suggested handoff into an automatic run.</p>
         <ul>
-          <li><code>prospect</code>, <code>probe</code>, and <code>refine</code> produce exploration boards when a vault is available. <code>issue</code> reads those boards and adds the ticket identity after creation.</li>
+          <li><code>prospect</code>, <code>probe</code>, and <code>refine</code> produce exploration boards when a vault is available. <code>issue</code> reads those boards when available and adds the ticket identity after creation.</li>
           <li><code>build</code> adds the pull request to the case. <code>review</code> and <code>iterate</code> record their work on the relevant board when a vault is available.</li>
           <li><code>land</code> has a delivery board for the PR set. <code>reply</code> keeps a conversation board as a Slack case moves across surfaces.</li>
           <li>Boards can be resumed in a later session. They preserve evidence and decisions; they are not a substitute for the live Linear issue, PR, telemetry, or Slack thread.</li>
@@ -426,10 +426,10 @@ Host production
           <dl>
             <dt>Receives</dt><dd>Sentry issue IDs or URLs, Datadog queries or URLs, and optional repo, time window, sample, or service filters.</dd>
             <dt>Produces</dt><dd>A quantified dossier with distributions, percentiles, and plausibility checks. The client/server comparison is included only when both Sentry and Datadog are queried.</dd>
-            <dt>Writes</dt><dd>The vault board.</dd>
+            <dt>Writes</dt><dd>The vault board when available; without one, the dossier is returned in chat and the next verb must repeat the collection.</dd>
             <dt>Limits</dt><dd>Does not resolve, assign, or comment on telemetry; does not create an issue or post to Slack. It is not a <code>flux</code> CLI subcommand.</dd>
             <dt>Human step</dt><dd>Choose what to do with the evidence; the report does not turn a signal into a ticket by itself.</dd>
-            <dt>Handoff</dt><dd>Pass the board path to <code>issue</code> when the evidence supports actionable work.</dd>
+            <dt>Handoff</dt><dd>With a vault, pass the board path to issue when the evidence supports actionable work. Without a vault, carry the finding into the next verb, knowing it will repeat the collection.</dd>
           </dl>
         </div>
 

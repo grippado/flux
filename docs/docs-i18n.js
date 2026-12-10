@@ -877,6 +877,31 @@ Object.assign(docsTranslations.de, {
   "A quantified dossier with distributions, percentiles, and plausibility checks. The client/server comparison is included only when both Sentry and Datadog are queried.": "Ein quantifiziertes Dossier mit Verteilungen, Perzentilen und Plausibilitätsprüfungen. Der Client-/Server-Vergleich wird nur aufgenommen, wenn sowohl Sentry als auch Datadog abgefragt werden."
 });
 
+Object.assign(docsTranslations.pt, {
+  "when a board path is available and you need a PRD, technical plan, and slices. Without a vault, run refine with the original request; it repeats the research. Skip it when the scope is already clear.": "quando o caminho do board estiver disponível e você precisar de PRD, plano técnico e slices. Sem vault, execute refine com o pedido original; o refine vai refazer a pesquisa. Pule essa etapa se o escopo já estiver claro.",
+  "with Sentry or Datadog targets to measure what is happening. With a vault, pass its board to": "com alvos do Sentry ou Datadog para medir o que está acontecendo. Com vault, passe o board para",
+  "when the evidence supports actionable work. Without a vault, the dossier is returned in chat and the next verb repeats the collection. The telemetry source remains unchanged.": "quando as evidências indicarem trabalho executável. Sem vault, o dossiê é devolvido no chat e o próximo verbo refaz a coleta. A fonte de telemetria permanece inalterada.",
+  "reads those boards when available and adds the ticket identity after creation.": "lê esses boards quando disponíveis e adiciona a identidade do ticket depois da criação.",
+  "The vault board when available; without one, the dossier is returned in chat and the next verb must repeat the collection.": "O board do vault quando disponível; sem vault, o dossiê é devolvido no chat e o próximo verbo precisa refazer a coleta.",
+  "With a vault, pass the board path to issue when the evidence supports actionable work. Without a vault, carry the finding into the next verb, knowing it will repeat the collection.": "Com vault, passe o caminho do board para issue quando as evidências sustentarem trabalho executável. Sem vault, leve o achado ao próximo verbo sabendo que ele repetirá a coleta."
+});
+Object.assign(docsTranslations.es, {
+  "when a board path is available and you need a PRD, technical plan, and slices. Without a vault, run refine with the original request; it repeats the research. Skip it when the scope is already clear.": "cuando haya una ruta del tablero y necesites un PRD, un plan técnico y slices. Sin vault, ejecuta refine con la solicitud original; repetirá la investigación. Sáltalo si el alcance ya está claro.",
+  "with Sentry or Datadog targets to measure what is happening. With a vault, pass its board to": "con objetivos de Sentry o Datadog para medir qué ocurre. Con un vault, pasa su tablero a",
+  "when the evidence supports actionable work. Without a vault, the dossier is returned in chat and the next verb repeats the collection. The telemetry source remains unchanged.": "cuando las pruebas indiquen trabajo accionable. Sin vault, el dossier se devuelve en el chat y el siguiente verbo repite la recopilación. La fuente de telemetría permanece sin cambios.",
+  "reads those boards when available and adds the ticket identity after creation.": "lee esos tableros cuando están disponibles y añade la identidad del ticket después de crearlo.",
+  "The vault board when available; without one, the dossier is returned in chat and the next verb must repeat the collection.": "El tablero del vault cuando está disponible; sin vault, el dossier se devuelve en el chat y el siguiente verbo debe repetir la recopilación.",
+  "With a vault, pass the board path to issue when the evidence supports actionable work. Without a vault, carry the finding into the next verb, knowing it will repeat the collection.": "Con un vault, pasa la ruta del tablero a issue cuando las pruebas respalden trabajo accionable. Sin vault, lleva el hallazgo al siguiente verbo sabiendo que repetirá la recopilación."
+});
+Object.assign(docsTranslations.de, {
+  "when a board path is available and you need a PRD, technical plan, and slices. Without a vault, run refine with the original request; it repeats the research. Skip it when the scope is already clear.": "wenn ein Board-Pfad verfügbar ist und du ein PRD, einen Technikplan und Slices brauchst. Ohne Vault führe refine mit der ursprünglichen Anfrage aus; die Recherche wird wiederholt. Überspringe diesen Schritt, wenn der Umfang bereits klar ist.",
+  "with Sentry or Datadog targets to measure what is happening. With a vault, pass its board to": "mit Sentry- oder Datadog-Zielen, um zu messen, was geschieht. Mit Vault übergib sein Board an",
+  "when the evidence supports actionable work. Without a vault, the dossier is returned in chat and the next verb repeats the collection. The telemetry source remains unchanged.": "wenn die Belege umsetzbare Arbeit stützen. Ohne Vault wird das Dossier im Chat zurückgegeben, und das nächste Verb wiederholt die Erhebung. Die Telemetriequelle bleibt unverändert.",
+  "reads those boards when available and adds the ticket identity after creation.": "liest diese Boards, wenn sie verfügbar sind, und ergänzt nach der Erstellung die Ticket-ID.",
+  "The vault board when available; without one, the dossier is returned in chat and the next verb must repeat the collection.": "Das Vault-Board, wenn verfügbar; ohne Vault wird das Dossier im Chat zurückgegeben und das nächste Verb muss die Erhebung wiederholen.",
+  "With a vault, pass the board path to issue when the evidence supports actionable work. Without a vault, carry the finding into the next verb, knowing it will repeat the collection.": "Mit Vault übergib den Board-Pfad an issue, wenn die Belege umsetzbare Arbeit stützen. Ohne Vault nimm den Befund zum nächsten Verb mit und beachte, dass es die Erhebung wiederholt."
+});
+
 const docsLocaleNames = { en: "en", pt: "pt-BR", es: "es", de: "de" };
 const docsMeta = {
   en: { title: "Flux — Docs", description: "Flux documentation: the CLI in depth, and the verbs of the family.", language: "Language", menu: "Menu", home: "Flux home", nav: "Main navigation", docsNav: "Docs navigation", theme: "Toggle color theme" },
