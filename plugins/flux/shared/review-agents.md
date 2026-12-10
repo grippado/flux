@@ -15,6 +15,11 @@
 > que se pede a cada lente (veredito sobre um ponto antigo, não achado sobre o diff inteiro); não muda
 > como se descobre quem responde nem como as respostas se reconciliam. Um consumidor novo pede o
 > mesmo dos dois jeitos: descoberta e reconciliação vivem aqui, o resto é específico de quem despacha.
+>
+> O gate de integração com a base usa a mesma descoberta para uma terceira pergunta: quais specialists
+> podem orientar os conflitos de arquivos específicos. Esse modo não roda L1 nem a reconciliação de
+> findings; ele mantém a mecânica de descoberta e invocabilidade aqui, e deixa classificação e aplicação
+> ao contrato `merge-conflict-gate.md`.
 
 ## Princípio
 
@@ -240,7 +245,7 @@ da **causa**, e são três, com remediações que não se substituem:
 
 | causa | como se reconhece | o que oferecer |
 |---|---|---|
-| **fora de diretório varrido** | o arquivo não está sob `~/.claude/agents/` (subdiretórios incluídos) nem sob `<repo>/.claude/agents/` — vive num repositório de dotfiles, por exemplo | expor, tipicamente por symlink, com **nome único entre todas as suites**. **Exceção: suite vinda de kit** — ali a remediação é instalar o kit como plugin, nunca symlinkar, pelo motivo do 1a-bis (os nomes de um kit são genéricos por vocação) |
+| **fora de diretório varrido** | o arquivo não está sob `~/.claude/agents/` (subdiretórios incluídos) nem sob `<repo>/.claude/agents/` — vive num repositório de dotfiles, por exemplo. "Estar sob" é julgado seguindo symlink, pelo comando canônico do 1b: um symlink dentro de `~/.claude/agents/` apontando para o arquivo conta como estar lá | expor, tipicamente por symlink, com **nome único entre todas as suites**. **Exceção: suite vinda de kit** — ali a remediação é instalar o kit como plugin, nunca symlinkar, pelo motivo do 1a-bis (os nomes de um kit são genéricos por vocação) |
 | **âncora fora do repo** | o arquivo está no lugar canônico `<repo>/.claude/agents/`, e a sessão subiu **fora dele** — num diretório acima (repo aninhado) ou numa árvore paralela (árvore irmã); os dois arranjos estão no 1b-bis, e o harness não varre nenhum dos dois | a **escada de alcance** (1b-bis). Nunca degradar direto |
 | **colisão de `name:`** | o nome está registrado, e o que ele descreve é outro escopo (bloco anterior) | renomear com prefixo do repo, **do lado da suite que você cura** |
 
@@ -306,8 +311,73 @@ do usuário, e passa pelo gate de destino (`${FLUX_ROOT}/shared/write-destinatio
 
 ### 1b — L3, specialists do repo
 
-Varrer `<repo-checkout>/.claude/agents/**.md` e **filtrar por intenção de review**. Um agent entra em
-L3 quando satisfaz **qualquer** critério:
+Varrer `<repo-checkout>/.claude/agents/` com o **comando canônico de descoberta de agents** abaixo e
+**filtrar por intenção de review**. O comando vale para toda raiz de agents que a
+família lista em disco (o diretório de agents do repo, a raiz de agents do usuário, uma suite curada,
+um espelho):
+
+```bash
+find -L "<raiz>" -maxdepth 4 -type f -name '*.md' 2>/dev/null
+```
+
+O `-L` não é opcional. Expor agents por symlink é uma das remediações da tabela de causas do 1a-bis,
+acima (com a ressalva de nome único e a exceção de kit), e é comum a raiz inteira ser um symlink para
+um repositório de dotfiles; sem `-L` o `find` não desce em diretório symlinkado e um arquivo symlink
+não passa no `-type f`, então a varredura devolve zero agents de uma suite que o harness carrega
+normalmente. O `2>/dev/null` descarta o aviso de loop quando há ciclo de symlink. O `-maxdepth 4`
+limita a descida que o `-L` abre: o arranjo mais fundo que a família produz é o espelho do degrau 1
+(`<raiz>/<ctx>/<slug>-l3/<agent>.md`, profundidade 3), e o nível a mais cobre uma subpasta de suite
+dentro dele; sem limite, um symlink para um diretório grande vira uma descida inteira por ele. Quem
+precisa listar agents em disco aponta para este comando, não o reescreve.
+
+**Receita do hash do conjunto.** O `dir_sha256` e o `synced_from_sha256` do
+`${FLUX_ROOT}/shared/agents-index.md` são sempre esta receita, e quem grava ou confere um deles aponta
+para cá. O **conjunto** é a saída crua do comando canônico acima, antes do filtro de intenção de
+review: todo `.md` até a profundidade 4, com o path relativo à raiz (começando em `./`), em ordem de
+bytes (`LC_ALL=C`), e o conteúdo lido através de symlink. Entrada: `AGENTS_DIR`, a raiz; pode vir
+com `~` (é como o `dir` do índice é gravado), e o bloco expande o `~/` do começo. Saída:
+`AGENTS_SHA256`, vazio quando a raiz não existe, quando um arquivo listado não pode ser lido (o que
+inclui nome de arquivo com newline, que a leitura linha a linha parte em dois) ou quando não há
+`sha256sum` nem `shasum` na máquina. Diretório sem permissão de leitura e symlink quebrado saem do
+conjunto em silêncio (é o `2>/dev/null` do comando canônico), sem esvaziar o hash; raiz existente sem
+nenhum `.md` dá um hash constante, não vazio.
+
+```bash
+AGENTS_SHA256=
+flux_sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi | cut -d' ' -f1; }
+case ${AGENTS_DIR:-} in \~/*) AGENTS_DIR=$HOME/${AGENTS_DIR#\~/} ;; esac
+if [ -d "${AGENTS_DIR:-}" ] && FLUX_LISTA=$(CDPATH='' cd -- "$AGENTS_DIR" > /dev/null &&
+  find -L . -maxdepth 4 -type f -name '*.md' 2>/dev/null | LC_ALL=C sort |
+  while IFS= read -r flux_f; do
+    [ -r "$flux_f" ] || exit 1
+    printf '%s %s\n' "$(flux_sha < "$flux_f")" "$flux_f"
+  done); then
+  AGENTS_SHA256=$(printf '%s\n' "$FLUX_LISTA" | flux_sha)
+fi
+```
+
+Cada linha da lista é o hash de um arquivo seguido do path, e o hash à esquerda é o `sha256` daquele
+arquivo. Path relativo é o que deixa o hash igual entre máquinas e entre a origem e um clone;
+o `-L` é o que faz um agent exposto por symlink mudar o hash quando o arquivo de destino muda, em vez
+de um espelho velho passar por fresco. O `CDPATH=''` e o `> /dev/null` impedem que um `CDPATH`
+exportado faça o `cd` imprimir o diretório dentro da lista e mudar o hash da mesma árvore.
+`AGENTS_SHA256` vazio nunca é comparado, porque um hash de
+entrada vazia compararia igual na próxima vez, e invalida só a **comparação**, não a lente: o elo
+trata aquela entrada do índice como stale, segue a varredura direta e declara `indice stale` com a
+causa, o mesmo caminho do "Divergiu" da seção Frescor do `${FLUX_ROOT}/shared/agents-index.md`.
+Na conferência do espelho (`synced_from_sha256`, token `L3 stale` do `${FLUX_ROOT}/shared/preflight.md`),
+hash atual vazio ou `synced_from_sha256` ausente no índice declara `L3 stale` com a causa, porque
+frescor desconhecido não passa por fresco; o `indice stale` segue valendo para o `dir_sha256`. A
+receita não reclassifica lente: raiz inexistente continua `ausente` pelo passo 1a, e arquivo ilegível
+continua `inalcancavel` pelo 1a-bis. Na hora de gravar, receita vazia significa não gravar o campo
+(`dir_sha256` ou `synced_from_sha256`) e declarar isso no relatório; nunca gravar `""`. O `synced_from_sha256` usa
+o conjunto cru de propósito, embora o espelho copie só os agents filtrados: mudar um arquivo não-agent
+da origem (um README, um `AGENT.md`) acende `L3 stale` num espelho que não mudou, e o erro fica do lado
+seguro. A receita é POSIX e
+roda igual em `sh`, `bash` e `zsh`, com `sha256sum` (GNU) ou `shasum -a 256` (macOS); o
+`scripts/test-run.sh` executa este bloco contra uma fixture com symlink de arquivo e de diretório.
+
+Um agent entra em L3 quando satisfaz **qualquer** critério:
 
 - está em `<repo-checkout>/.claude/agents/review/`;
 - o nome do arquivo casa `reviewer`, `review`, `audit`, `auditor`, `scout`, `scouter`, `critic`,
@@ -337,7 +407,7 @@ comum é `repo-owner.md` e `reviewer.md` coexistindo na raiz de `agents/` —, d
 **Registrar os excluídos.** Guardar a lista dos agents que existiam e não passaram no filtro, para o
 banner. O usuário precisa poder discordar do filtro sem ter que ler o diretório na mão.
 
-**O que não é agent não entra na lista de excluídos.** A varredura é `**.md`, então ela pega também
+**O que não é agent não entra na lista de excluídos.** A varredura canônica pega todo `.md`, então ela pega também
 os arquivos que o diretório usa para outra coisa — `AGENT.md`, `README.md`, `CLAUDE.md`, um índice da
 suite. Eles não têm `name:` porque não pretendem ser invocáveis, e listá-los como "excluídos" enche o
 banner de ruído justamente onde ele precisa ser lido de relance. Excluído é agent candidato que ficou
@@ -405,6 +475,33 @@ mecanismo de endereçar a instrução.
 `${FLUX_ROOT}/shared/fanout-discipline.md`). Esperar todas antes de reconciliar. Uma lente que falha
 não derruba as outras: reconciliar o que voltou e registrar a falha **no rodapé de cobertura** do
 Passo 4, que é onde ela cabe. O banner de abertura já foi impresso quando esta falha acontece.
+
+### Modo de assessoria de conflito
+
+O consumidor declara `purpose: merge-conflict` e passa `BASE_SHA`, `PR_SHA`, `CONFLICT_FILES` e o
+contexto necessário para comparar os dois lados (incluindo os trechos relevantes e a saída de
+`merge-tree`). Este modo usa os mesmos passos 1 e 1a–1c para descobrir, validar a invocabilidade e
+selecionar L2/L3; não roda L1, não usa a reconciliação do passo 3 e não substitui a classificação do
+`${FLUX_ROOT}/shared/merge-conflict-gate.md`.
+
+Filtrar os specialists pela lista de arquivos: o escopo declarado pelo agent ou pela suite precisa
+cobrir pelo menos um dos arquivos ou domínios afetados. O orquestrador L2 recebe essa lista e escolhe
+somente os subordinados aplicáveis; em L3, invocar somente os agents read-only cujo escopo cobre um
+arquivo afetado, seguindo o filtro e o desempate do passo 1b. Escopo que não possa ser relacionado aos
+arquivos não conta como cobertura. Se nenhum specialist for aplicável ou invocável, devolver esse
+estado ao consumidor para o fallback definido pelo gate.
+
+Specialists e orquestradores ficam em modo somente leitura: não editam, não iniciam merge/rebase, não
+comitam nem fazem push. Cada um devolve, para os arquivos que cobriu, `classificação
+mecânico|semântico`, proposta por arquivo, justificativa sobre como preservar as duas intenções e
+validações necessárias. Dúvida deve ser classificada como semântica. Num conflito semântico, podem
+explicar alternativas, mas não escolhem por uma delas. Respostas incompatíveis ou incertas não
+autorizam aplicação automática.
+
+O consumidor espera todas as respostas e as entrega ao contrato
+`${FLUX_ROOT}/shared/merge-conflict-gate.md`, que define a classificação final e a resolução,
+incluindo executor, fallback e bloqueio. Este shared limita-se à descoberta/invocabilidade dos
+specialists e ao formato de seus pareceres read-only.
 
 ## Passo 3 — Reconciliar (substitui o benchmark)
 

@@ -30,25 +30,22 @@ mensagem já montada.
   degradações que só a sessão enxerga.
 - `capability_level_hint` → provisório; o nível definitivo sai da revalidação abaixo.
 - `HARNESS` e `FLUX_VERSION` (campos do banner e do bloco `provenance`) **não chegam prontos no
-  JSON** e são derivados localmente: se `CODEX_THREAD_ID` estiver presente e não vazio no
-  ambiente do shell desta execução, `HARNESS = codex`; sem ele, `HARNESS` é lido de
-  `flux_root_source` pela tabela de `preflight.md §1a-harness`
-  (`env:CLAUDE_PLUGIN_ROOT` → `claude-code`,
-  `env:CURSOR_PLUGIN_ROOT` → `cursor`, `env:CODEX_PLUGIN_ROOT` → `codex`, qualquer outra fonte
-  incluindo `env:FLUX_HOME` → `unknown`). `FLUX_VERSION` segue a cascata de manifestos do Passo
-  1a-harness do preflight: o primeiro `plugin.json` existente entre `.claude-plugin/`,
-  `.cursor-plugin/` e `.codex-plugin/` dentro de `${flux_root}`.
-  Derivar `HARNESS_LABEL` da tabela desse mesmo passo após resolver `HARNESS`; não passar o valor cru
+  JSON** e são derivados localmente conforme o contrato normativo em
+  `${FLUX_ROOT}/shared/preflight.md`, seção `1a-harness`. Obter `FLUX_VERSION` pela cascata de
+  manifestos definida ali. Derivar `HARNESS_LABEL` da tabela desse mesmo passo após resolver
+  `HARNESS`; não passar o valor cru
   de `HARNESS` onde o texto público espera o label legível.
 - `gate_signal` **também não vem no JSON** de `flux preflight`: a CLI sorteia o caminho por execução (também com
   `--dry`; o diretório só é criado ao lançar o harness) e o entrega **somente** no bloco `--- PREFLIGHT RESOLVIDO ---` da mensagem que
   invocou o elo (como `run_id`, `run_stage` e `run_root`). A ausência dele no JSON não desliga nada. O
   que fazer com o campo está em `${FLUX_ROOT}/shared/hitl.md`, seção "Execução headless".
-- `MODEL` e `EFFORT` também não vêm no JSON e o CLI não tem como obtê-los: são resolvidos pela
-  sessão, pela regra de autorrelato do harness em `preflight.md §1a-harness` (sem afirmação
-  explícita do harness sobre si mesmo, `unknown`).
+- `MODEL` e `EFFORT` não vêm no JSON; a sessão resolve esses valores pelas regras de
+  `preflight.md §1a-harness`, sem usar o resultado da CLI. `MODEL` vem de uma afirmação explícita do
+  system prompt. `EFFORT` vem de `CLAUDE_EFFORT` quando presente e não vazio; sem essa variável, vem
+  da afirmação explícita do system prompt, e fica `unknown` sem nenhum dos dois sinais. Nunca inferir
+  valores.
 
-Revalidar **apenas** o que `session_revalidation_required` lista — tipicamente 4 itens, todos
+Revalidar **apenas** o que `session_revalidation_required` lista — tipicamente 5 itens, todos
 introspecção de sessão que nenhum processo externo pode fazer (preflight.md, 3-bis):
 
 1. `flux_cmd` — qual forma a sessão expõe (`/flux:` → `/flux-` → `/`), senão `UNAVAILABLE`.
@@ -56,6 +53,22 @@ introspecção de sessão que nenhum processo externo pode fazer (preflight.md, 
 3. `holistic_verification` — o candidato está registrado na sessão? Não → seguir a cascata do
    Passo 3 com as formas de `holistic.generic_forms`; nenhuma → abortar como o Passo 3 manda.
 4. `capability_level` — classificar FULL/REDUCED/THIN definitivo com os agents confirmados.
+5. `slack_capability` — a sessão expõe as ferramentas do MCP de Slack? A CLI não enxerga isso. Sem
+   elas, o aviso no canal não pode ser enviado, e o elo declara a ausência em vez de pular o gate
+   em silêncio.
+
+O JSON traz ainda o objeto `slack`, sempre presente, resolvido pela CLI a partir do
+`slack_directory` do manifesto (contrato em `${FLUX_ROOT}/shared/slack-directory.md`):
+
+- `directory_status`: `ok` (lido e válido), `absent` (declarado, arquivo inexistente), `invalid`
+  (JSON inválido ou `version` diferente de 1) ou `undeclared` (manifesto sem o campo, ou sem
+  manifesto).
+- `channels_with_intent`: lista de `{ channel, intents }` só com os slugs dos canais e grupos que
+  têm intents, vazia quando o status não é `ok`. Nunca traz ids, nomes, aliases nem templates; o
+  conteúdo do diretório continua sendo lido pela sessão quando o gate precisar dele.
+
+Com `directory_status: "ok"` e um canal com intent aplicável ao elo, o gate de aviso no Slack é
+avaliado por este campo, não de cabeça.
 
 **3. CLI ausente (exit 127) ou saída que não parseia como JSON** — fallback integral: executar
 `${FLUX_ROOT}/shared/preflight.md` e o Step 0-context como sempre. Nada muda, nenhum elo quebra
