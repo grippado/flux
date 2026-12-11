@@ -98,7 +98,7 @@ read_state() {
         printf '{}'
         return
     fi
-    if ! jq -e 'type == "object" and ((.prs // []) | type == "array")' "$STATE" > /dev/null 2>&1; then
+    if ! jq -e 'type == "object" and ((has("prs") | not) or (.prs | type == "array"))' "$STATE" > /dev/null 2>&1; then
         die_usage "estado ilegivel: $STATE"
     fi
     cat "$STATE"

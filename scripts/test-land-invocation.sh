@@ -149,6 +149,11 @@ t_eq "h: --wake seguido de flag sai 64" 64 "$RC"
 printf '{"prs":{"a":1}}' > "$WORK/h-prs.json"
 run --state "$WORK/h-prs.json" --restack
 t_eq "h: prs que não é array sai 64" 64 "$RC"
+printf '{"prs":null}' > "$WORK/h-prs-null.json"
+cp "$WORK/h-prs-null.json" "$WORK/h-prs-null.before"
+run --state "$WORK/h-prs-null.json" --restack
+t_eq "h: prs nulo sai 64" 64 "$RC"
+if cmp -s "$WORK/h-prs-null.json" "$WORK/h-prs-null.before"; then ok "h: prs nulo não é reescrito"; else bad "h: prs nulo não é reescrito" "arquivo mudou"; fi
 mkdir -p "$WORK/ro"
 chmod 500 "$WORK/ro"
 run --state "$WORK/ro/x.json" --restack
