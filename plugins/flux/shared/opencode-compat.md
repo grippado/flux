@@ -55,7 +55,11 @@ Antes de tocar no destino, o instalador lê e valida todos os frontmatters da fo
 recusa com erro, sem alterar nada, a forma que não entende: valor em bloco `>` ou `|`, escape
 inválido entre aspas duplas, comentário inline num valor, valor sem aspas com dois-pontos seguido de
 espaço (que o YAML não carregaria como o texto esperado), caractere que não é UTF-8 válido (como um
-surrogate `\ud800` isolado) e `readonly` que não seja `true` ou `false`.
+surrogate `\ud800` isolado) e `readonly` que não seja `true` ou `false`. A validação de escalar vale
+para todo valor, inclusive de chave que o instalador não lê e de item de bloco aninhado (como os de
+`requires:`); lista entre colchetes só passa fechada na mesma linha, e bloco aninhado recusa tab e
+indentação que não casa com nível aberto. Cada `SKILL.md` precisa de `name` igual ao diretório do
+verbo e de `user-invocable: true`.
 Cada arquivo é gerado num diretório temporário dentro do destino e trocado no lugar por rename, e o
 manifesto é o último a ser gravado.
 

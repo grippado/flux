@@ -80,6 +80,8 @@ def parse_frontmatter(path):
         if not match:
             raise Refused(f'{path}:{number}: linha de frontmatter que o parser não entende: {line!r}')
         key, value = match.group(1), match.group(2) or ''
+        if value.startswith('#'):
+            value = ''
         if key in fields:
             raise Refused(f'{path}:{number}: chave {key} repetida')
         if BLOCK_SCALAR.match(value):
@@ -111,12 +113,17 @@ def nested_line(where, line, levels, opened):
         raise Refused(f'{where}: indentação que não casa com nenhum nível aberto do bloco aninhado')
     if content == '-':
         return False
-    if content.startswith('- '):
-        content = content[2:].lstrip(' ')
+    item = content.startswith('- ')
+    if item:
+        rest = content[2:].lstrip(' ')
+        item_depth = depth + len(content) - len(rest)
+        content = rest
     match = KEY_LINE.match(content)
     if match:
+        if item:
+            levels.append(item_depth)
         value = match.group(2) or ''
-        if value == '':
+        if value == '' or value.startswith('#'):
             return True
         top_value(f'{where}: {match.group(1)}', value)
         return False
@@ -129,6 +136,8 @@ def top_value(where, raw):
         if not raw.endswith(']'):
             raise Refused(f'{where} lista entre colchetes sem fechamento na mesma linha')
         inner = raw[1:-1].strip()
+        if '[' in inner or ']' in inner:
+            raise Refused(f'{where} lista entre colchetes aninhada ou com colchete solto; ponha o valor entre aspas')
         if inner:
             for item in inner.split(','):
                 scalar_value(where, item.strip())
