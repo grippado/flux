@@ -47,6 +47,63 @@ BLOCK_SCALAR = re.compile(r'^[>|][-+0-9]*[ \t]*(#.*)?$')
 NAME_RE = re.compile(r'^[a-z0-9][a-z0-9-]*$')
 warnings = []
 
+YAML_BOOL = re.compile(r'^(?:yes|Yes|YES|no|No|NO|true|True|TRUE|false|False|FALSE|on|On|ON|off|Off|OFF)$')
+YAML_NULL = re.compile(r'^(?:~|null|Null|NULL)$')
+YAML_INT = re.compile(r'''^(?:[-+]?0b[0-1_]+
+                    |[-+]?0[0-7_]+
+                    |[-+]?(?:0|[1-9][0-9_]*)
+                    |[-+]?0x[0-9a-fA-F_]+
+                    |[-+]?[1-9][0-9_]*(?::[0-5]?[0-9])+)$''', re.X)
+YAML_FLOAT = re.compile(r'''^(?:[-+]?(?:[0-9][0-9_]*)\.[0-9_]*(?:[eE][-+][0-9]+)?
+                    |\.[0-9][0-9_]*(?:[eE][-+][0-9]+)?
+                    |[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+\.[0-9_]*
+                    |[-+]?\.(?:inf|Inf|INF)
+                    |\.(?:nan|NaN|NAN))$''', re.X)
+YAML_TIMESTAMP = re.compile(r'''^(?:[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]
+                    |[0-9][0-9][0-9][0-9]-[0-9][0-9]?-[0-9][0-9]?
+                     (?:[Tt]|[ \t]+)[0-9][0-9]?
+                     :[0-9][0-9]:[0-9][0-9](?:\.[0-9]*)?
+                     (?:[ \t]*(?:Z|[-+][0-9][0-9]?(?::[0-9][0-9])?))?)$''', re.X)
+
+
+def yaml_printable(char):
+    codepoint = ord(char)
+    if codepoint in (0x85, 0x2028, 0x2029):
+        return False
+    return (
+        codepoint in (0x09, 0x0A, 0x0D)
+        or 0x20 <= codepoint <= 0x7E
+        or 0xA0 <= codepoint <= 0xD7FF
+        or 0xE000 <= codepoint <= 0xFFFD
+        or 0x10000 <= codepoint <= 0x10FFFF
+    )
+
+
+def validate_frontmatter_chars(path, lines):
+    for number, line in enumerate(lines, start=2):
+        for column, char in enumerate(line, start=1):
+            # CRLF is normalized before this check; a remaining CR can also
+            # split a YAML comment into a hidden line.
+            if char == '\r' or not yaml_printable(char):
+                raise Refused(
+                    f'{path}:{number}:{column}: caractere fora do conjunto imprimível do YAML '
+                    f'(U+{ord(char):04X})'
+                )
+
+
+def implicit_yaml_type(raw):
+    # PyYAML 6.x uses YAML 1.1 implicit resolvers for these core scalar types.
+    for kind, pattern in (
+        ('nulo', YAML_NULL),
+        ('booleano', YAML_BOOL),
+        ('inteiro', YAML_INT),
+        ('float', YAML_FLOAT),
+        ('timestamp', YAML_TIMESTAMP),
+    ):
+        if pattern.match(raw):
+            return kind
+    return None
+
 
 class Refused(Exception):
     pass
@@ -58,6 +115,7 @@ def parse_frontmatter(path):
             text = handle.read()
     except UnicodeDecodeError as exc:
         raise Refused(f'{path}: arquivo que não é UTF-8 válido ({exc.reason}, byte {exc.start})')
+    text = text.replace('\r\n', '\n')
     lines = text.split('\n')
     if not lines or lines[0] != '---':
         raise Refused(f'{path}: não começa com frontmatter (---)')
@@ -66,17 +124,18 @@ def parse_frontmatter(path):
     except ValueError:
         raise Refused(f'{path}: frontmatter sem a linha --- de fechamento')
     head = lines[1:close]
+    validate_frontmatter_chars(path, head)
     body = '\n'.join(lines[close + 1:]).lstrip('\n')
     fields = {}
     stack = [(0, 'map', False)]
     pending = None
     for number, line in enumerate(head, start=2):
-        if not line.strip():
+        if not line.strip(' \t'):
             continue
         indent = line[:len(line) - len(line.lstrip(' \t'))]
         if '\t' in indent:
             raise Refused(f'{path}:{number}: tab na indentação de bloco aninhado; use espaços')
-        if line.lstrip().startswith('#'):
+        if line.lstrip(' \t').startswith('#'):
             continue
         content = line.lstrip(' \t').rstrip(' ')
         if content.endswith('\t'):
@@ -153,12 +212,16 @@ def top_value(where, raw):
             raise Refused(f'{where} com comentário inline; tire o comentário ou ponha o valor entre aspas')
         if not raw.endswith(']'):
             raise Refused(f'{where} lista entre colchetes sem fechamento na mesma linha')
-        inner = raw[1:-1].strip()
-        if '[' in inner or ']' in inner:
+        inner = raw[1:-1].strip(' \t')
+        if any(char in inner for char in '[]{}'):
             raise Refused(f'{where} lista entre colchetes aninhada ou com colchete solto; ponha o valor entre aspas')
         if inner:
             for item in inner.split(','):
-                scalar_value(where, item.strip())
+                item = item.strip(' \t')
+                quoted = item.startswith('"') or item.startswith("'")
+                if item.startswith(':') or ('?' in item and not quoted):
+                    raise Refused(f'{where} item de lista entre colchetes contém indicador YAML; ponha o valor entre aspas')
+                scalar_value(where, item)
         return
     scalar_value(where, raw)
 
@@ -173,6 +236,9 @@ def utf8(where, value):
         value.encode('utf-8')
     except UnicodeEncodeError as exc:
         raise Refused(f'{where} com caractere que não é UTF-8 válido ({exc.reason})')
+    for char in value:
+        if not yaml_printable(char):
+            raise Refused(f'{where} com caractere fora do conjunto imprimível do YAML (U+{ord(char):04X})')
     return value
 
 
@@ -181,7 +247,12 @@ def scalar(path, fields, key):
         return None
     number, raw = fields[key]
     where = f'{path}:{number}: {key}'
-    return scalar_value(where, raw)
+    value = scalar_value(where, raw)
+    if key in ('name', 'description') and not raw.startswith(("'", '"')):
+        resolved = implicit_yaml_type(raw)
+        if resolved:
+            raise Refused(f'{where} sem aspas é resolvido pelo YAML como {resolved}; ponha o valor entre aspas')
+    return value
 
 
 def scalar_value(where, raw):
@@ -202,6 +273,8 @@ def scalar_value(where, raw):
         if len(raw) < 2 or not raw.endswith("'") or "'" in inner.replace("''", ''):
             raise Refused(f'{where} entre aspas simples malformado')
         return inner.replace("''", "'")
+    if raw[0] in '#:':
+        raise Refused(f'{where} começa com indicador YAML, forma que o parser não entende; ponha o valor entre aspas')
     if raw[0] in '[]{},&*!%@`|>-?' or raw.startswith('<<'):
         raise Refused(f'{where} começa com {raw[:2] if raw.startswith("<<") else raw[0]!r}, forma YAML que o parser não entende; ponha o valor entre aspas')
     if ' #' in raw or '\t#' in raw:
@@ -480,14 +553,14 @@ elif [ -n "${XDG_CONFIG_HOME:-}" ]; then
 else
   DEST_VAR=""
 fi
-if [ -n "$DEST_VAR" ]; then
+if [ -n "$DEST_VAR" ] && [ "$DEST" != "$HOME/.config/opencode" ]; then
   echo "aviso: o destino veio de $DEST_VAR; a sessão do OpenCode precisa ver $DEST_VAR com o mesmo valor, senão a CLI do flux procura o manifesto em outro lugar. Alternativa: exportar FLUX_HOME na sessão." >&2
 fi
 case "$DEST" in
   /*) ;;
   *) echo "aviso: destino relativo ($DEST); a CLI do flux resolve o mesmo valor contra o diretório da sessão, não contra o desta instalação. Prefira um caminho absoluto." >&2 ;;
 esac
-if [ -n "${OPENCODE_CONFIG_DIR:-}" ] && [ -z "${FLUX_OPENCODE_DIR:-}" ]; then
+if [ -n "${OPENCODE_CONFIG_DIR:-}" ] && [ "$OPENCODE_CONFIG_DIR" != "$DEST" ]; then
   echo "aviso: OPENCODE_CONFIG_DIR está definida e o flux não a consulta; para instalar onde o OpenCode lê, rode de novo com FLUX_OPENCODE_DIR=\"$OPENCODE_CONFIG_DIR\" e exporte a mesma variável na sessão." >&2
 fi
 
