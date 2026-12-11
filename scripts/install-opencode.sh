@@ -3,7 +3,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC="$REPO_ROOT/plugins/flux"
-DEST="${FLUX_OPENCODE_DIR:-$HOME/.config/opencode}"
+DEST="${FLUX_OPENCODE_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/opencode}"
 
 if [ ! -f "$SRC/.claude-plugin/plugin.json" ] || [ ! -d "$SRC/skills" ]; then
   echo "erro: $SRC não parece o plugin do flux." >&2

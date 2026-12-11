@@ -112,7 +112,9 @@ export function resolveFluxRootOpenCode(
 ): { root: string; source: string } | null {
   if (!process.env["OPENCODE_SESSION_ID"]) return null;
   if (process.env["CODEX_THREAD_ID"]) return null;
-  const configDir = process.env["FLUX_OPENCODE_DIR"] || join(homeDir ?? homedir(), ".config", "opencode");
+  const configDir =
+    process.env["FLUX_OPENCODE_DIR"] ||
+    join(process.env["XDG_CONFIG_HOME"] || join(homeDir ?? homedir(), ".config"), "opencode");
   const manifestPath = join(configDir, ".flux-install.json");
   let data: unknown;
   try {

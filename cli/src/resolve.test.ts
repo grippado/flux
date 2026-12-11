@@ -485,6 +485,7 @@ describe("FLUX_ROOT: manifesto do instalador do OpenCode e precedência", () => 
     "CODEX_THREAD_ID",
     "OPENCODE_SESSION_ID",
     "FLUX_OPENCODE_DIR",
+    "XDG_CONFIG_HOME",
   ];
   const saved: Record<string, string | undefined> = {};
 
@@ -614,6 +615,35 @@ describe("FLUX_ROOT: manifesto do instalador do OpenCode e precedência", () => 
     const { home, checkout } = fakeHome();
     const custom = join(tmpDir, "opencode-custom");
     install(custom, { source: checkout });
+    process.env["FLUX_OPENCODE_DIR"] = custom;
+    process.env["OPENCODE_SESSION_ID"] = "ses_test";
+    expect(resolveFluxRootOpenCode(home)).toEqual({ root: checkout, source: "opencode-install-manifest" });
+  });
+
+  it("XDG_CONFIG_HOME troca o default do diretório do manifesto", () => {
+    const { home, checkout } = fakeHome();
+    const xdg = join(tmpDir, "xdg-config");
+    install(join(xdg, "opencode"), { source: checkout });
+    process.env["XDG_CONFIG_HOME"] = xdg;
+    process.env["OPENCODE_SESSION_ID"] = "ses_test";
+    expect(resolveFluxRootOpenCode(home)).toEqual({ root: checkout, source: "opencode-install-manifest" });
+  });
+
+  it("XDG_CONFIG_HOME vazio cai no default ~/.config/opencode", () => {
+    const { home, checkout } = fakeHome();
+    install(defaultConfigDir(home), { source: checkout });
+    process.env["XDG_CONFIG_HOME"] = "";
+    process.env["OPENCODE_SESSION_ID"] = "ses_test";
+    expect(resolveFluxRootOpenCode(home)).toEqual({ root: checkout, source: "opencode-install-manifest" });
+  });
+
+  it("FLUX_OPENCODE_DIR vence XDG_CONFIG_HOME", () => {
+    const { home, checkout } = fakeHome();
+    const xdg = join(tmpDir, "xdg-config");
+    install(join(xdg, "opencode"), { source: join(tmpDir, "nao-existe") });
+    const custom = join(tmpDir, "opencode-custom");
+    install(custom, { source: checkout });
+    process.env["XDG_CONFIG_HOME"] = xdg;
     process.env["FLUX_OPENCODE_DIR"] = custom;
     process.env["OPENCODE_SESSION_ID"] = "ses_test";
     expect(resolveFluxRootOpenCode(home)).toEqual({ root: checkout, source: "opencode-install-manifest" });

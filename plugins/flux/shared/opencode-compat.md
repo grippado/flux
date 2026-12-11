@@ -12,7 +12,8 @@ foi comprovado está marcado como não apurado, com o caminho de degradação.
 ## Recursos
 
 A instalação é feita por `scripts/install-opencode.sh`, no destino
-`${FLUX_OPENCODE_DIR:-~/.config/opencode}`:
+`${FLUX_OPENCODE_DIR:-${XDG_CONFIG_HOME:-~/.config}/opencode}`, o mesmo diretório de configuração
+global que o OpenCode resolve (`XDG_CONFIG_HOME`, com `~/.config` quando ela falta ou está vazia):
 
 - `skills/flux-<verbo>/` é um **symlink** para `plugins/flux/skills/<verbo>/` do checkout. O
   OpenCode usa o nome do diretório pai como ID da skill, sem namespace de plugin, e por isso o
