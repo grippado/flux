@@ -151,12 +151,9 @@ fato. Por isso a defesa é não fazer a chamada:
 - **Harness sem auto-resolução constatada:** a ordem de sempre vale, e a opção em foco só é escolhida
   por gesto explícito. Constatada auto-resolução num harness, ele passa para a primeira linha, com a
   evidência registrada na tabela abaixo.
-- **Harness com round-trip não comprovado:** a pergunta estruturada **não é chamada**, nem para
-  medir, e todo gate vai ao menu numerado da seção seguinte. O token do banner segue a cláusula
-  daquele harness no Passo 5 do `${FLUX_ROOT}/shared/preflight.md` (linha de `pergunta estruturada
-  ausente`) e nunca é `gate digitado`, porque a ferramenta não foi descartada por tempo: ela não
-  está disponível como contrato. Registrada a comprovação do round-trip, com a medição de
-  auto-resolução, o harness passa para uma das duas linhas acima, e a tabela registra qual.
+- **Harness com round-trip não comprovado:** veja a cláusula desse harness no Passo 5 de
+  `${FLUX_ROOT}/shared/preflight.md`. A comprovação da pergunta e a medição de auto-resolução acontecem fora de
+  uma run do Flux; só depois de registrar o resultado a linha do harness na tabela abaixo muda.
 
 | harness | linha | evidência |
 |---|---|---|

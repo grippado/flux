@@ -53,27 +53,31 @@ remédio: se esses arquivos vieram do flux, apagá-los e rodar o instalador de n
 
 Antes de tocar no destino, o instalador lê os frontmatters da fonte e o manifesto, e recusa com
 erro, sem alterar nada, o que não passa por um parser de um subconjunto do YAML. O que ele valida:
-arquivo em UTF-8; estrutura de bloco aninhado (como `requires:`) com o tipo de cada nível, então
-item `- ` em nível de mapa, chave ou escalar solto em nível de lista e indentação que não casa com
-nível aberto são recusados; cada escalar, inclusive de chave que o instalador não lê, com aspas bem
-fechadas, escape válido e sem caractere que não seja UTF-8 válido (como um surrogate `\ud800`
-isolado); `name`, `description`, `user-invocable` e `readonly` como o instalador os usa. Aceita
-chave aninhada vazia seguida de irmã, `-` sozinho com o conteúdo do item na linha de baixo, lista
-na mesma coluna da chave dona (inclusive `requires:` seguida de `- x` na coluna 0) e escalar na
-linha seguinte à chave (menos `name`, `description`, `user-invocable` e `readonly`, que o
-instalador lê na mesma linha). `chave: # comentário` vale como chave vazia, e abre bloco aninhado quando a
-linha seguinte é mais indentada, como no YAML.
+arquivo em UTF-8; apenas caracteres imprimíveis do YAML no frontmatter (controles e NEL/LS/PS são
+recusados, inclusive em comentários); estrutura de bloco aninhado (como `requires:`) com o tipo de cada
+nível, então item `- ` em nível de mapa, chave ou escalar solto em nível de lista e indentação que não
+casa com nível aberto são recusados; cada escalar, inclusive de chave que o instalador não lê, com
+aspas bem fechadas, escape válido e sem caractere que não seja UTF-8 válido (como um surrogate
+`\ud800` isolado); `name`, `description`, `user-invocable` e `readonly` como o instalador os usa.
+Para `name` e `description`, um valor sem aspas que o YAML resolveria implicitamente como nulo,
+booleano, inteiro, float ou timestamp é recusado; ponha esse valor entre aspas. Aceita chave aninhada
+vazia seguida de irmã, `-` sozinho com o conteúdo do item na linha de baixo, lista na mesma coluna da
+chave dona (inclusive `requires:` seguida de `- x` na coluna 0) e escalar na linha seguinte à chave
+(menos `name`, `description`, `user-invocable` e `readonly`, que o instalador lê na mesma linha).
+`chave: # comentário` vale como chave vazia, e abre bloco aninhado quando a linha seguinte é mais
+indentada, como no YAML.
 
 Recusa de propósito, mesmo quando o YAML carregaria: comentário inline num valor (inclusive depois
-de lista entre colchetes); valor sem aspas com dois-pontos seguido de espaço; valor em bloco `>` ou
-`|`, escalar que continua em outra linha e lista entre colchetes que não fecha na mesma linha ou que
-se aninha; tab fora de aspas; colchete, chave ou vírgula soltos no começo de um valor; e YAML válido
-raro: mapa entre chaves, âncora, tag, chave complexa `?`, valor sem aspas que começa com `-` ou `?`,
-lista entre colchetes com item vazio, com vírgula final ou com item entre aspas que contém vírgula
-ou colchete, escape que só o YAML tem (`\x41`, `\e`) e tab literal entre aspas duplas, chave entre
-aspas ou com espaço, `user-invocable` ou `readonly` fora de `true` e `false`, e `name` ou
-`description` nulos. Cada `SKILL.md` precisa de `name` igual ao diretório do verbo e de
-`user-invocable: true`.
+de lista entre colchetes); valor sem aspas com dois-pontos seguido de espaço; valor em bloco `>` ou `|`,
+escalar que continua em outra linha e lista entre colchetes que não fecha na mesma linha ou que se
+aninha; tab fora de aspas; chaves ou colchetes em qualquer posição de um item de lista entre
+colchetes, item dessa lista com `?` sem aspas ou começando por `:`, e indicadores YAML soltos no começo de um valor;
+e YAML válido raro: mapa entre chaves, âncora, tag, chave complexa `?`, valor sem aspas que começa
+com `-` ou `?`, lista entre colchetes com item vazio, com vírgula final ou com item entre aspas que
+contém vírgula ou colchete, escape que só o YAML tem (`\x41`, `\e`) e tab literal entre aspas duplas,
+chave entre aspas ou com espaço, `user-invocable` ou `readonly` fora de `true` e `false`, e escalares
+tipados sem aspas em `name` ou `description`. Cada `SKILL.md` precisa de `name` igual ao diretório do
+verbo e de `user-invocable: true`.
 Cada arquivo é gerado num diretório temporário dentro do destino e trocado no lugar por rename, e o
 manifesto é o último a ser gravado.
 
@@ -135,9 +139,8 @@ fallback numerado de [`hitl.md`](hitl.md), com as opções e descrições comple
 explícita no chat, quando qualquer destas condições valer:
 
 - a tool `question` não está disponível para o agent da sessão;
-- a chamada é aceita e volta sem escolha nenhuma: isso não comprova round-trip;
-- a chamada é recusada, ou a pessoa dispensa a pergunta (o OpenCode encerra o turno, e dispensa não
-  é consentimento);
+- a chamada é aceita e volta sem escolha nenhuma: isso não comprova round-trip; a partir daquele gate e nos gates seguintes da sessão, a tool não é chamada;
+- a chamada é recusada ou dispensada pela pessoa (no OpenCode, dispensar conta como recusa e encerra o turno; não é consentimento);
 - o menu do gate não cabe na tool: nunca truncar opção em silêncio;
 - a sessão é headless (o bloco de preflight traz `gate_signal:`): vale o sinal `flux-gate/1` de
   [`hitl.md`](hitl.md), "Execução headless";
@@ -179,14 +182,13 @@ não tem `ScheduleWakeup` nem `SendMessage`. O que degrada, por verbo:
   "Elos que despacham irmãos no Codex" do [`codex-compat.md`](codex-compat.md), para onde aponta
   "Elos que despacham irmãos no OpenCode", abaixo.
 - **`iterate`**: a passada roda inteira; o watch segue "Watch do iterate", abaixo.
-- **Board-keeper do `iterate` e do `reply`**: os dois criam o keeper quando o watch está ligado, e
-  o watch é o default, antes de o verbo concluir que não há watch aqui. Sem `SendMessage`, não há
-  como mandar o delta ao keeper: vale o "Fallback declarado" do board-keeper em
-  [`fanout-discipline.md`](fanout-discipline.md), "Guardrails". A main escreve o board direto e
-  avisa no chat que o keeper não está disponível. Como o keeper nasce antes de o verbo concluir que
-  não há watch, a perda é conhecida por potencial: o elo a declara em `degradacoes:` do banner com
-  texto livre, no mesmo estilo do watch do `reply` abaixo:
-  `board-keeper indisponivel (sem SendMessage; main escreve o board)`. Não há token canônico novo.
+- **Board-keeper do `iterate` e do `reply`**: a
+  perda é conhecida por potencial apenas quando a invocação mantém o watch ligado. Nessas
+  invocações, sem `SendMessage` não há como mandar o delta ao keeper;
+  vale o fallback declarado em [`fanout-discipline.md`](fanout-discipline.md),
+  "Guardrails": a main escreve o board direto e avisa no chat, declarando
+  `board-keeper indisponivel (sem SendMessage; main escreve o board)`.
+  Invocações com `--once`, `--parent-board` no iterate e reply cujo alias resulta em `WATCH=false` não iniciam keeper e não declaram essa degradação.
 - **`reply`**: o modo watch reagenda o próximo tick por `ScheduleWakeup` reinvocando
   `${FLUX_CMD}reply`, e aqui não há nenhum dos dois. O verbo roda a passada, e a próxima é uma
   invocação manual. O [`codex-compat.md`](codex-compat.md) não dá a essa ausência um tratamento
@@ -261,13 +263,14 @@ CLI de novo na sessão OpenCode. `FLUX_OPENCODE_DIR` fora do default, ou `XDG_CO
 entre os dois ambientes (OpenCode aberto por um launcher, por exemplo), precisa valer também na
 sessão, com o mesmo valor; senão a CLI não acha o manifesto e segue sem erro para os candidatos
 seguintes, até a `heuristica-cli`, que pode achar o cache de outra versão. A saída é exportar a mesma variável na sessão, ou `FLUX_HOME`. Valor relativo é
-resolvido contra cwds diferentes nos dois lados, então use caminho absoluto. O OpenCode troca o
-diretório de configuração global por `OPENCODE_CONFIG_DIR` quando ela está definida
-(`packages/util/src/global.ts` e `packages/cli/src/index.ts` do código do OpenCode), e nem o
-instalador nem a CLI consultam essa variável: quem a usa exporta `FLUX_OPENCODE_DIR` com o mesmo
-valor na instalação e na sessão. O instalador avisa quando o destino veio de `FLUX_OPENCODE_DIR`
-ou de `XDG_CONFIG_HOME`, quando é relativo e quando `OPENCODE_CONFIG_DIR` está definida. A
-detecção de `HARNESS` depende de variáveis que o OpenCode injeta na tool de shell
+resolvido contra cwds diferentes nos dois lados, então use caminho absoluto. O OpenCode troca o diretório de configuração global por `OPENCODE_CONFIG_DIR` quando ela está
+definida (comportamento lido no código 698800f, não contrato: `packages/util/src/global.ts` e
+`packages/cli/src/index.ts`), e nem o instalador nem a CLI consultam essa
+variável: quem a usa exporta `FLUX_OPENCODE_DIR` com o mesmo valor na instalação e na sessão.
+O instalador avisa quando `DEST` veio de `FLUX_OPENCODE_DIR` ou de
+`XDG_CONFIG_HOME` e difere de `$HOME/.config/opencode`, quando o destino é relativo e quando
+`OPENCODE_CONFIG_DIR` está definida e difere de `DEST`.
+A detecção de `HARNESS` depende de variáveis que o OpenCode injeta na tool de shell
 (`OPENCODE_SESSION_ID`, `OPENCODE`, `AI_AGENT`), lidas no código e não documentadas como contrato:
 se mudarem, `HARNESS` cai para `unknown`, degradação honesta. Um Claude Code (ou `flux <verbo>`)
 disparado de dentro de uma sessão OpenCode herda `OPENCODE_SESSION_ID` pela tool de shell e sai
