@@ -55,6 +55,8 @@ inteiro.}
 ### {Antes de mergear}   <!-- opcional -->
 
 {Recado final: o que falta pro merge, checagem manual, screenshot ausente, decisão do autor.}
+
+_Review via {HARNESS_LABEL} · flux:review@{FLUX_VERSION}_
 ```
 
 ## Regras
@@ -79,6 +81,9 @@ inteiro.}
    dois-pontos, parênteses, ou quebrar a frase.
 9. **Não repetir os inline.** O corpo aponta e prioriza; o detalhe mora no comentário ancorado.
 10. **PT-BR com acentuação correta**, `code inline` em todo identificador.
+11. **O rodapé de proveniência é obrigatório e sempre a última linha do corpo.** Para compor a linha
+    e escolher quais valores incluir, siga a seção [Carimbo de execução](review-artifact-template.md#carimbo-de-execucao-todos-os-perfis),
+    fonte canônica desta regra para os dois formatos.
 
 ## Blocker mitigado
 

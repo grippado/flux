@@ -6,6 +6,7 @@ requires:
   hard:
     - file: shared/review-legend.md
     - file: shared/review-artifact-template.md
+    - file: shared/board-template.md
     - file: shared/flux-context.md
     - bin: git
     - agent: ${HOLISTIC}
@@ -19,7 +20,7 @@ requires:
 
 # /flux:review
 
-Skill orquestradora de review **formal**, despachada por verbo. Resolve o contexto de execução dinamicamente, delega a análise ao reviewer holístico do perfil (+ specialists do repo, reconciliados), e persiste o resultado num arquivo markdown padronizado no vault Obsidian.
+Review **formal** de PR ou doc: o reviewer holístico do perfil e os specialists do repo, reconciliados, com o resultado gravado como rodada no board da sessão.
 
 **Legenda canônica de badges:** `${FLUX_ROOT}/shared/review-legend.md`
 **Corpo da review postada no GitHub:** `${FLUX_ROOT}/shared/review-body-template.md`
@@ -31,13 +32,9 @@ Skill orquestradora de review **formal**, despachada por verbo. Resolve o contex
 
 ## Banner de perfil — gabarito (copiar VERBATIM)
 
-Todo output deste elo **abre** com o banner. Ele não é decoração: é o que impede uma execução
-degradada de se passar por uma completa. O gabarito mora aqui, no corpo do elo, porque um gabarito
-que só existe num shared não chega ao contexto na hora de emitir — e o que sai é um banner
-improvisado, com campos inventados e sem o `nivel`.
-
-Copiar com as cercas, trocando só o que está entre chaves. Regras dos campos e casos de degradação
-em `${FLUX_ROOT}/shared/preflight.md`, Passo 5.
+Todo output deste elo **abre** com o banner, copiado com as cercas, trocando só o que está entre
+chaves (regras e degradações: `${FLUX_ROOT}/shared/preflight.md`, Passo 5). O gabarito mora no corpo
+do elo de propósito: num shared, ele não chega ao contexto na hora de emitir.
 
 ````
 ```
@@ -72,16 +69,9 @@ perda no banner de perfil, que abre todo output.
 Seguir o protocolo descrito em `${FLUX_ROOT}/shared/flux-context.md`. Em resumo:
 
 1. Resolver a **âncora** (alvo primeiro, `cwd` depois — ver `${FLUX_ROOT}/shared/flux-context.md`,
-   seção "Qual é a âncora") e procurar `flux-context.json` em `.claude/` ou `.cursor/` subindo a
-   árvore a partir dela (em cada nível `.claude/` é consultado antes de `.cursor/`, e o nível mais
-   fundo vence, como em `${FLUX_ROOT}/shared/flux-context.md`):
-   ```
-   <âncora>/.claude/flux-context.json
-   <âncora>/.cursor/flux-context.json
-   <parent>/.claude/flux-context.json
-   <parent>/.cursor/flux-context.json
-   ...
-   ```
+   seção "Qual é a âncora") e procurar `flux-context.json` subindo a árvore a partir dela, na ordem
+   da seção "O manifesto" de `${FLUX_ROOT}/shared/flux-context.md` (em cada nível, `.claude/` antes de
+   `.cursor/`; o nível mais fundo vence, qualquer que seja o diretório que o abriga).
 
 2. Se encontrar (perfil declarado), extrair as variáveis de sessão:
    - `HOLISTIC` = `holistic_reviewer` (campo ausente → cascata genérica do preflight, Passo 3)
@@ -97,8 +87,9 @@ Seguir o protocolo descrito em `${FLUX_ROOT}/shared/flux-context.md`. Em resumo:
    - `KITS` = `kits` (caminhos locais de kit; origem 1 do `KIT_ROOTS`, Passo 1d do preflight, opcional)
    - `SPECIALISTS_SPEC` = `specialists_spec` (espec que rege a autoria da suite; opcional)
    - `SPECIALISTS_REPO` = `specialists_repo` (repo onde a suite versionada vive, para PR; opcional)
-   - `WORKSPACE_ROOT` = `workspace_root` (raiz dos checkouts; sem o campo, o pai do `.claude/` achado)
+   - `WORKSPACE_ROOT` = `workspace_root` (raiz dos checkouts; sem o campo, o pai do `.claude/` ou `.cursor/` achado)
    - `LINEAR_ORG` = `linear_org` (org do Linear, para montar URLs de ticket; opcional)
+   - `SLACK_DIR` = `slack_directory` (diretório de alias do Slack, `${FLUX_ROOT}/shared/slack-directory.md`; só para o aviso no canal do passo 8d, opcional; o estado vem do campo `slack.directory_status` da CLI ou da leitura do arquivo, nunca de memória)
 
 3. Se não encontrar (perfil genérico):
    - `HOLISTIC` = genérico da família pela cascata do preflight (Passo 3): `flux:pr-reviewer` →
@@ -106,20 +97,18 @@ Seguir o protocolo descrito em `${FLUX_ROOT}/shared/flux-context.md`. Em resumo:
    - `DOC_REVIEWER` = o mesmo agente resolvido acima, em modo doc
    - `MCP_DOCS` = descoberto na sessão; ambíguo ou ausente → o modo doc degrada e declara
 
-   > **Nunca hardcodar `pr-reviewer` aqui.** O nome com que o genérico fica registrado depende de
-   > como a família foi instalada, e num harness que não prefixa por `:` a forma sem prefixo pode
-   > simplesmente não existir. Resolver por cascata é o que faz o perfil genérico funcionar em
-   > qualquer instalação.
+   > Nunca hardcodar `pr-reviewer`: o nome registrado depende da instalação.
    - `VAULT_ROOT` = não persiste por default; aceita `--save <dir>` para gravar
    - `VAULT_CTX` = `generic`
    - `VAULT_CTX_ROOT` = nenhum (sem vault não há rodada anterior para procurar)
    - `NO_EMDASH` = `false`
    - `REPOS` = [] (detecção de stack dinâmica a partir do checkout local)
-   - `SPECIALISTS_ROOT` = `<repo-checkout>/.claude/agents/reviewer.md` ou `<repo-checkout>/.claude/agents/review/*.md`
+   - `SPECIALISTS_ROOT` = o default de `specialists_root` da seção "Perfil genérico (sem manifesto)" de `${FLUX_ROOT}/shared/flux-context.md`
    - `SPECIALISTS_SPEC` = nenhum (a autoria segue o checklist embutido no Bootstrap)
    - `SPECIALISTS_REPO` = nenhum (a suite é escrita no próprio checkout, sem PR)
    - `WORKSPACE_ROOT` = `cwd`
    - `LINEAR_ORG` = nenhum (sem `LINEAR_ORG`, `TICKET_URL` fica `null`)
+   - `SLACK_DIR` = nenhum (sem diretório, nenhum aviso no canal)
 
 Após resolver o perfil, seguir para a resolução de verbo abaixo.
 
@@ -145,12 +134,13 @@ Depois de resolver o verbo, saltar para o pipeline correspondente:
 
 **Out of scope (NUNCA faça sem confirmação explícita):**
 
-- Não rodar `pnpm test` / `pnpm typecheck` / `pnpm lint` / qualquer suite de testes — EXCETO no modo "aplicar correções" do Step 8 (PR própria), onde rodar a verificação dos arquivos tocados é obrigatório
+- Não rodar suite de testes, typecheck nem lint, exceto no modo "aplicar correções" do Step 8 (PR própria), onde a verificação dos arquivos tocados é obrigatória
 - Não fazer commit, push, nem modificar arquivos do repo sob review — EXCETO no modo "aplicar correções" do Step 8 (PR própria), e mesmo aí só após o usuário escolher essa opção
 - Não mergear (`gh pr merge`). Aprovar a PR só acontece pela opção explícita `Postar e aprovar` do Step 8b (PR de terceiros, veredito aprovar), escolhida pelo usuário no gate; em nenhum outro caminho
-- Não escrever em lugar nenhum exceto: o arquivo final no vault; e (opcionalmente) a review da PR via `gh api` no Step 8; e, no modo "aplicar correções", os arquivos de código + commit na branch da PR própria.
+- Não postar no Slack nem salvar rascunho aqui. O aviso no canal (passo 8d) é um GATE que só delega ao `${FLUX_CMD}reply` quando o usuário aceita, e o `reply` só rascunha.
+- Não escrever em lugar nenhum exceto: o board no vault; e (opcionalmente) a review da PR via `gh api` no Step 8; e, no modo "aplicar correções", os arquivos de código + commit na branch da PR própria.
 
-**Sobre o Step 8:** após gravar o arquivo no vault (Step 6), o Step 8 oferece, via GATE (`${FLUX_ROOT}/shared/hitl.md`), a ação pós-review. O menu MUDA conforme a PR seja **de terceiros** (postar comentários inline) ou **do próprio usuário** (aplicar as correções recomendadas em commits semânticos). Em PR de terceiros, quando o Passo 4b encontrou threads próprias reverificadas, o menu do Step 8b ganha uma opção extra (8b-bis) para responder + reagir + resolver essas threads. A opção `Postar e aprovar` do Step 8b é o único caminho que aprova a PR, só aparece em PR de terceiros com veredito aprovar, e só roda quando o usuário a escolhe. Nunca agir sem o usuário escolher uma opção positiva.
+Quando o Step 8 se aplica (Step 7 diz quando), a ação pós-review é um GATE no mesmo encerramento do review, com o menu completo, sem esperar que a pessoa peça as opções; o menu depende de a PR ser própria ou de terceiros, e nada age sem uma escolha positiva do usuário.
 
 ## Inputs aceitos
 
@@ -182,8 +172,17 @@ Nunca bloqueante: se o `run.sh` falhar, avisar numa linha no chat (`Registro do 
    - `kind`: `github-post` quando o menu foi o 8b (ou a opção `Postar comentários inline` do 8a); `commit-push` quando o 8a foi respondido com `Aplicar correções em commits semânticos` ou `Aplicar e dar push`.
    - `decision`: `approved` para qualquer opção que age (aplicar, postar, postar e aprovar); `dismissed` para `Não fazer nada`, `Não postar` ou cancelar o gate; `rejected` só quando o usuário recusa explicitamente pelo campo livre.
    - `via`: `askuser` quando o gate foi `AskUserQuestion`, `numbered-menu` quando virou lista numerada.
+   - O gate `review-slack-notice` do 8d é registrado com `kind` `slack-write`: `decision` `approved` para `draft-notice` e `dismissed` para `skip-notice` ou gate cancelado. `declared` sem gate (qualquer `nao-aplicavel`) não gera registro.
    - Um registro por pergunta feita: a segunda pergunta do 8b (threads reverificadas) é outro gate, também `github-post`. Sem Step 8 (nada acionável), não há gate para registrar.
-3. **Fim do elo:** se `MODEL` ou `EFFORT` vieram de autorrelato do harness (`${FLUX_ROOT}/shared/preflight.md`), registrar com `... stage-set --run {run_id} --seq {run_stage} --root "{run_root}" --model {MODEL} --effort {EFFORT}` (omitir o que for `unknown`). Depois, `... stage-summary --run {run_id} --seq {run_stage} --root "{run_root}"` com 2 a 4 linhas no stdin: PR, `STATUS`, contagem por badge e o gate escolhido. Sem caminhos de arquivo nem trechos do código; o writer recusa o resumo se houver. O conteúdo completo do review fica só no artefato do vault; **não copiar findings para o run**.
+3. **Fim do elo:** se `MODEL` ou `EFFORT` tiverem valor conhecido pelas regras de fonte do harness
+   (`MODEL` por afirmação explícita do system prompt; `EFFORT` por `CLAUDE_EFFORT` ou autorrelato
+   explícito de fallback; ver `${FLUX_ROOT}/shared/preflight.md`), registrar com
+   `... stage-set --run {run_id} --seq {run_stage} --root "{run_root}" --model {MODEL} --effort {EFFORT}`
+   (omitir flags para valores `unknown`). Depois,
+   `... stage-summary --run {run_id} --seq {run_stage} --root "{run_root}"` com 2 a 4 linhas no stdin:
+   PR, `STATUS`, contagem por badge e o gate escolhido. Sem caminhos de arquivo nem trechos do código;
+   o writer recusa o resumo se houver. O conteúdo completo do review fica só no artefato do vault;
+   **não copiar findings para o run**.
 
 ## Pipeline `pr` (review de PR/branch)
 
@@ -236,16 +235,20 @@ gh api users/{login} --jq .name
 # se vier null/vazio, usa só o login
 ```
 
-Detectar se a PR é **do próprio usuário** (decide o menu do Step 8). Buscar também o assignee:
+Detectar se a PR é **do próprio usuário** (decide o menu do Step 8). Autoria e atribuição são fatos
+distintos: buscar ambos, mas nunca usar assignee para inferir autoria.
 
 ```bash
 ME=$(gh api user -q .login)
 gh pr view $PR_NUMBER --repo $REPO_FULL --json author,assignees \
   -q '{author: .author.login, assignees: [.assignees[].login]}'
-# IS_OWN_PR = true se ME == author.login OU ME estiver em assignees
+# IS_OWN_PR = true somente se ME == author.login
+# IS_ASSIGNED_PR = true se ME estiver em assignees
 ```
 
-Guardar `IS_OWN_PR` (bool) e `ME`. Para branch local sem PR aberta, tratar como própria (`IS_OWN_PR = true`).
+Guardar `ME`, `PR_AUTHOR`, `PR_ASSIGNEES`, `IS_OWN_PR` e `IS_ASSIGNED_PR` como snapshot, com a
+origem `gh api user` ou `gh pr view` de cada fato. Para branch local sem PR aberta, tratar como
+própria (`IS_OWN_PR = true`) e registrar que não há autoria remota a comparar.
 
 Para branch local (sem PR):
 
@@ -278,20 +281,21 @@ toda citação — montar e guardar:
 
 **Rodadas anteriores da mesma PR (vault):**
 
-Procurar nos **dois** lugares onde uma review pode estar: no `0-inbox/`, se ainda não foi triada, e no
-eixo por tipo do contexto, se o `/organize` já a promoveu.
+Resolver o board no Passo 0 conforme `${FLUX_ROOT}/shared/board-template.md`, "Resolver o board",
+com a `case_key` `pr:<owner>/<repo>#<n>` (ou `doc:<file_id>` no perfil doc): o board desta sessão;
+senão o do caso, no inbox ou já promovido (o do build que abriu a PR, o do iterate dela, ou o de uma
+review anterior). A rodada anterior é a última `### Rodada` da seção `## 🔎 Review · PR #N` desse
+board.
+
+Review legada em nota própria também conta, para não perder histórico:
 
 ```bash
 ls <VAULT_ROOT>/0-inbox/ <VAULT_CTX_ROOT>/pr-reviews/ 2>/dev/null \
-  | grep -E "^[0-9]{4}-[0-9]{2}-[0-9]{2}(-[0-9]{4})?-{repo-slug}-PR{number}(-v[0-9]+)?\.md$" \
-  | sort
+  | grep -E "^[0-9]{4}-[0-9]{2}-[0-9]{2}(-[0-9]{4})?-{repo-slug}-PR{number}(-v[0-9]+)?\.md$" | sort
 ```
 
-> Só o `0-inbox/` não basta: a review da semana passada já foi promovida e sumiria da busca, e a rodada
-> nova nasceria como se fosse a primeira. Sem `VAULT_CTX_ROOT` (vault sem separação por contexto), fica
-> só o `0-inbox/`.
-
-Se houver arquivo(s), ler o mais recente e extrair apenas a seção `## Comentários de Review` + frontmatter (`status`, `date`). Guardar como `PREV_REVIEW_COMMENTS`. Se não houver, `PREV_REVIEW_COMMENTS = null`.
+Da rodada mais recente (seção do board, ou nota legada), extrair só os comentários de review e o
+`status`, como `PREV_REVIEW_COMMENTS`. Nenhuma: `PREV_REVIEW_COMMENTS = null`.
 
 **Threads já postadas na PR (abertas e resolvidas):**
 
@@ -330,14 +334,14 @@ Para comentários com body truncado (> 200 chars), buscar o body completo via RE
 gh api repos/$REPO_FULL/pulls/comments/<databaseId> -q '.body'
 ```
 
-**Top-level PR comments — COLETA OBRIGATÓRIA.** O `reviewThreads` acima **não retorna** comentários top-level de PR (os sem `path:line`), e revisor humano frequentemente deixa o argumento mais denso justamente ali, por não caber numa linha do diff. Rode sempre, na mesma passada:
+**Top-level PR comments — COLETA OBRIGATÓRIA.** O `reviewThreads` acima **não retorna** comentários top-level (os sem `path:line`). Rode sempre, na mesma passada:
 
 ```bash
 gh api repos/$REPO_FULL/issues/$PR_NUMBER/comments \
   --jq '.[] | {id, author: .user.login, createdAt: .created_at, body}'
 ```
 
-Descarte os ecos de bot (CI, sincronização de ticket, reviewer automático que só informa que não achou nada) e trate o restante como parte do material de review, no mesmo pé das threads. Um review que ignora esses comentários reporta cobertura que não teve.
+Descarte os ecos de bot (CI, sincronização de ticket, reviewer automático sem achado) e trate o restante como material de review, no mesmo pé das threads.
 
 Guardar como `PR_THREADS` (dois conjuntos: `open` + `resolved`), com a lista `comments` inteira de
 cada thread (não só o primeiro). Se a query GraphQL falhar (rate limit, permissão), continuar com
@@ -370,25 +374,18 @@ apontou. Pular quando `PR_THREADS == null` (a query do 3b falhou) ou quando não
 
 **1. Selecionar `SELF_THREADS`.** Filtrar `PR_THREADS.open` pelas duas condições, ambas necessárias:
 
-- o `author.login` do **primeiro comentário** da thread é a conta autenticada (`ME`, calculado no
-  passo 3) — é assim que uma thread aberta por `<HOLISTIC>` aparece no GitHub, já que o Passo 8b posta
-  sempre sob a conta autenticada. Times que publiquem o holístico sob um login de bot próprio estendem
-  este critério comparando também contra esse login, quando o perfil o declarar;
-- há, na lista `comments` da thread, pelo menos um comentário do **autor da PR** (`author.login ==`
-  autor da PR, do passo 3) com `createdAt` **posterior** ao `createdAt` do último comentário de `ME`
-  na mesma thread. É a "réplica desde a última postagem do reviewer" que o critério de aceite pede:
-  sem ela, a thread está simplesmente aguardando o autor, não pronta pra reverificação.
+- o `author.login` do **primeiro comentário** é `ME` (o 8b posta sob a conta autenticada; um login de
+  bot próprio declarado no perfil também conta);
+- a thread tem comentário do **autor da PR** com `createdAt` **posterior** ao último comentário de
+  `ME` (sem essa réplica, a thread só aguarda o autor).
 
 Threads que não passam nas duas condições seguem no fluxo normal (podem ainda virar contexto para o
 Passo 3b do cross-reference, mas não entram neste passo). `SELF_THREADS` vazio → pular o resto deste
 passo, seguir para o Passo 5.
 
-**2. Verificar cada `SELF_THREADS` contra o HEAD atual.** Mesmo mecanismo de fan-out do
-`${FLUX_ROOT}/shared/review-agents.md` já usado no Passo 4 — **não duplicar a lógica de descoberta
-nem de reconciliação, referenciar**. A diferença é só o que se pede a cada lente: em vez de achar
-findings novos, verificar se a alegação original da thread **ainda procede** contra o código atual
-(mesmo princípio do Passo 3 do `${FLUX_ROOT}/skills/iterate/SKILL.md` — "verificar a alegação
-contra o código real", aqui aplicado a threads antigas em vez de comentários novos):
+**2. Verificar cada `SELF_THREADS` contra o HEAD atual**, pelo mesmo fan-out do Passo 4
+(`${FLUX_ROOT}/shared/review-agents.md`). Muda só o pedido: verificar se a alegação original **ainda
+procede** no código atual, em vez de achar findings novos:
 
 - **2a — Holístico:** Task com `subagent_type: <HOLISTIC>`, passando o lote inteiro de `SELF_THREADS`
   (incluindo `thread_id`, comentário original + réplica do autor da PR + `databaseId` + `url`) junto
@@ -416,7 +413,7 @@ que corrigiu, linka `https://github.com/{owner}/{repo}/commit/{sha}`. Guardar a 
 como `REOPEN_CANDIDATES` = `[{thread_id, databaseId, url, veredito, commit_url|null, justificativa|null,
 autor_pr}]`, consumida pelo Step 8b.
 
-**4. Recapitulação.** Logo após `## 📊 Painel de findings` (Passo 6), acrescentar a lista (não uma
+**4. Recapitulação.** No começo da rodada (Passo 6), logo após a contagem por badge, acrescentar a lista (não uma
 tabela nova — a regra de ouro do painel permanece valendo) `## 🔁 Threads reverificadas`, um item por
 `REOPEN_CANDIDATES`:
 
@@ -432,86 +429,102 @@ tabela nova — a regra de ouro do painel permanece valendo) `## 🔁 Threads re
 `SELF_THREADS` vazio → omitir a seção inteira (não escrever "nenhuma", ela só existe quando há o que
 recapitular).
 
-### 5. Computar nome do arquivo
+### 5. Onde gravar
 
-Convenção:
-
-- **Com PR number:** `YYYY-MM-DD-HHMM-{repo-slug}-PR{number}.md`
-  - Exemplo: `2026-04-30-1435-backoffice-bff-PR790.md`
-- **Sem PR (branch local):** `YYYY-MM-DD-HHMM-{repo-slug}-{branch-slug}.md`
-  - Exemplo: `2026-04-30-1435-backoffice-bff-cma-2400-feature-x.md`
-  - branch-slug = nome da branch em kebab-case, sem prefixos como `feat/`, `fix/`
-- `HHMM` = hora **local** da criação do artefato (mesma regra do perfil doc). É o que mantém a
-  listagem do `0-inbox/` em ordem cronológica real — todo perfil da família grava com `HHMM`, e a
-  review não é exceção. A busca de rodada anterior (passo 3b) ignora o `HHMM` de propósito, então
-  artefatos legados sem hora continuam sendo encontrados.
-
-Path completo: `<VAULT_ROOT>/0-inbox/{filename}`
-
-> **A review nasce no inbox, como toda nota nova.** O contexto voltou a ser pasta: o eixo por tipo do
-> vault vive **dentro** de cada contexto (`<VAULT_CTX_ROOT>/pr-reviews/`), e não na raiz. Mas escolher a
-> pasta na hora da captura é justamente a decisão que este elo não tem como tomar bem, então ele não a
-> toma: grava no `0-inbox/` e deixa o `/organize` promover.
->
-> O frontmatter não é mais o lugar onde o contexto mora **em vez** da pasta; é o **sinal de roteamento**
-> que diz ao `/organize` para qual contexto promover. Por isso `context: <VAULT_CTX>` continua obrigatório,
-> agora acompanhado de `repo:` (slug puro) e `pending_organize: true`. Review sem esses campos chega no
-> inbox sem endereço e vira triagem manual. O repo segue embutido no nome do arquivo
-> (`{repo-slug}-PR{number}`), que é o que faz a busca de rodada anterior funcionar dos dois lados.
-
-**Re-runs no mesmo dia:**
-
-- Se já existe artefato da mesma PR no mesmo dia (em qualquer dos dois lugares varridos no passo 3b,
-  com ou sem `HHMM`), sufixar com `-v2`, `-v3`, etc. — o `HHMM` é o da nova rodada.
-  - `2026-04-30-1612-backoffice-bff-PR790-v2.md`
+A review **não tem nota própria**: é a seção `## 🔎 Review · PR #N` do board resolvido no 3b, com um
+rodada por execução, sem apagar as anteriores (heading e níveis no `review-artifact-template.md`). Sem board resolvido,
+nasce um, **perfil review** do template: `<VAULT_ROOT>/0-inbox/YYYY-MM-DD-HHMM-flux-review-pr<N>-<repo-slug>.md`
+(sem PR: `flux-review-<repo-slug>-<branch-slug>.md`, com a `case_key` `branch:<owner>/<repo>@<branch>`), `type: pr-review`, com `repo`, `pr_number`,
+`context`, `pending_organize: true` e `case_keys` no frontmatter: é o sinal com que o `/organize`
+roteia a nota.
 
 ### 6. Renderizar template e gravar
 
-Montar o artefato seguindo o **perfil PR** de `${FLUX_ROOT}/shared/review-artifact-template.md`
-— fonte única do formato (frontmatter, linha de metadados, e as seções 🎯 Veredito & prioridades →
-📊 Painel de findings → 🔁 Threads reverificadas (quando houver `REOPEN_CANDIDATES`) → 🔎 Findings →
-📎 Escopo → ✅ Ação → 🔗 Cobertura), com a **disciplina de links**, as **regras de escrita** e a
-**regra de ouro do painel**. Tradução de STATUS e cálculo de `size_*` também vivem lá.
+Montar a rodada seguindo o **perfil PR** de `${FLUX_ROOT}/shared/review-artifact-template.md`,
+que é o dono do heading da rodada, dos níveis de heading, do painel de findings (que vai para o
+`## 📊 Painel` do board), do header de finding por rodada, da disciplina de links, das regras de
+escrita, da tradução de STATUS e do cálculo de `size_*`. Nada disso é redefinido aqui.
 
 Preencher com os dados coletados (`PR_URL`, `COMMIT_URL`, `TICKET_URL`, `HEAD_SHA`, `IS_OWN_PR`, tabela
 de arquivos, threads/reviews anteriores) + o `FINAL_REPORT` (SUMARIO, COMENTARIOS, CHECKLIST, VEREDITO,
 STATUS, PRIORIDADE) + `REOPEN_CANDIDATES` do Passo 4b (findings de reverificação, já incorporados ao
-`FINAL_REPORT` pelo Passo 4b-3, mais a seção recapitulativa do 4b-4). Ao montar:
+`FINAL_REPORT` pelo Passo 4b-3, mais a recapitulação do 4b-4). Além do template:
 
-- Cada finding em `## 🔎 Findings` tem header curto e estável (`### f{n} · {rótulo}`), alvo dos
-  wikilinks internos (`[[#f{n} · {rótulo}|f{n}]]`; âncora de Pandoc `{#fN}` não resolve no Obsidian,
-  ver "Âncoras internas" no template), e ABRE com o banner-imagem (já vem no corpo do
-  `FINAL_REPORT`). Todo `arquivo:linha` citado (no painel, nos findings, nas prioridades) vira
-  **permalink no `HEAD_SHA`** — nada de citação nua.
-- `## 📊 Painel de findings` é a **única** tabela de findings; preencher a contagem por badge (`counts`)
-  e a legenda colorida.
-- `## 🎯 Veredito & prioridades` no topo, com cada prioridade linkando pro `#fN` e pro código.
-- Frontmatter enriquecido: `pr_url`, `ticket_url`, `head_sha`, `counts` e `status` (vocabulário novo).
-  `reverified_threads` entra só quando o Passo 4b rodou (com o tamanho de `REOPEN_CANDIDATES`);
-  sem Passo 4b, omitir o campo. Com `run_id:` na invocação, o frontmatter ganha `run_id: "{run_id}"`
-  (topo do frontmatter, fora de `provenance`); sem run, omitir o campo.
+- Todo `arquivo:linha` citado (no painel, nos findings, nas prioridades) vira **permalink no
+  `HEAD_SHA`**.
+- Quando a rodada abrir gate, preencher os Gates com a `GateSpec` validada antes de perguntar e
+  atualizar a mesma entrada após a escolha. Sem escolha, preservar `pendente` e não registrar ação.
+- Frontmatter do board: os campos do bloco "review" de `board-template.md`, com os valores desta
+  rodada, e a `case_key` da PR; a linha desta sessão em `provenance.runs` ganha `review` em `verbs` e,
+  com `run_id:` na invocação, `run_id: "{run_id}"`. Board novo grava o `provenance` pelo contrato do
+  template (`generator: "flux-review"`), com o checklist antes do Write; board existente não o reescreve.
+- Linha na Timeline do board, tipo `review`, com a contagem por badge e o link da seção.
 
-Gravar com a Write tool no caminho calculado (Step 5). Quando `VAULT_ROOT` não estiver definido (perfil
-genérico sem `--save`): imprimir o artefato no chat em vez de gravar; com `--save <dir>`, gravar em
-`<dir>/{filename}`. Com `run_id:` na invocação, registrar o output (item 1 de "Registro do run").
+Gravar com Write (board novo) ou Edit (board existente). Sem `VAULT_ROOT` e sem `--save`: imprimir no
+chat; com `--save <dir>`, gravar o board em `<dir>/` (`board-template.md`, "Resolver o board"). Com `run_id:` na invocação, registrar o output (item 1 de "Registro do run").
 
 ### 7. Resposta no chat
 
 Depois de gravar com sucesso, responda com:
 
 ```
-Review salvo em {caminho-completo-do-arquivo}.
+Review gravada no board {caminho-completo}, seção 🔎 Review · PR #{n}.
 
 Veredito: {STATUS} — {1 frase do veredito}.
 ```
 
-**Não** repita o conteúdo do review no chat. **Não** faça resumo expandido. O arquivo é a fonte de verdade.
+**Não** repita o conteúdo do review no chat. O board é a fonte de verdade.
 
-Em seguida, vá direto para o Step 8 (sem esperar input adicional do usuário). Se o review **não tem PR number** (branch local sem PR aberta) ou se o `FINAL_REPORT` não retornou nenhum comentário acionável (`request-change`, `breaking-change`, `question`, `suggestion`, `praise`), **pule o Step 8** — apenas terminar. Exceção: em PR de terceiros (`IS_OWN_PR` falso) com `STATUS` `approved`, `approved-with-suggestions` ou `approved-with-questions`, o 8b abre mesmo sem comentário acionável (a PR continua precisando de number).
+Em seguida, vá direto para o Step 8 e apresente o GATE no mesmo encerramento do review, sem esperar input adicional do usuário. Se o review **não tem PR number** (branch local sem PR aberta) ou se o `FINAL_REPORT` não retornou nenhum comentário acionável (`request-change`, `breaking-change`, `question`, `suggestion`, `praise`), **pule o Step 8** e termine com a linha `aviso-slack: nao-aplicavel (sem-postagem)`. Exceção: em PR de terceiros (`IS_OWN_PR` falso) com `STATUS` `approved`, `approved-with-suggestions` ou `approved-with-questions`, o 8b abre mesmo sem comentário acionável (a PR continua precisando de number).
 
 ### 8. Oferecer ação pós-review (aplicar ou publicar)
 
-Se há PR aberta e comentários acionáveis no review (ou a exceção do Step 7 para veredito aprovar em PR de terceiros), abrir um **GATE** (`${FLUX_ROOT}/shared/hitl.md`) — uma única question, single-select. **O conjunto de opções depende de `IS_OWN_PR`** (Step 3): em PR própria, o padrão é aplicar as correções; em PR de terceiros, o padrão é postar inline. Com `run_id:` na invocação, registrar a decisão assim que o usuário escolher (item 2 de "Registro do run").
+Se há PR aberta e comentários acionáveis no review (ou a exceção do Step 7 para veredito aprovar em PR de terceiros), apresentar imediatamente o **GATE** definido em `${FLUX_ROOT}/shared/hitl.md`, junto do encerramento do review. **O conjunto de opções depende de `IS_OWN_PR`** (Step 3): em PR própria, o padrão é aplicar as correções; em PR de terceiros, o padrão é postar inline. Se `REOPEN_CANDIDATES` não estiver vazio no ramo de aprovação, apresentar também a pergunta sobre threads no mesmo encerramento, como GATE separado. Para o protocolo de apresentação, coleta da escolha e fallback do Codex, seguir `${FLUX_ROOT}/shared/hitl.md` e `${FLUX_ROOT}/shared/codex-compat.md`. Com `run_id:` na invocação, registrar cada decisão assim que o usuário escolher (item 2 de "Registro do run").
+
+Antes de apresentar, montar e validar a `GateSpec` de `${FLUX_ROOT}/shared/hitl.md` com o snapshot
+do Step 3 e os fatos desta rodada: `STATUS`, comentários acionáveis e `REOPEN_CANDIDATES`. A
+propriedade vem **somente** de `ME == PR_AUTHOR`; `IS_ASSIGNED_PR` pode orientar a atribuição da PR,
+mas não altera o ramo do menu. Toda opção declara suas pré-condições e só entra se elas forem
+verdadeiras. Em especial, `Postar e aprovar` exige PR de terceiro e status que permite aprovação;
+as opções de aplicar, commitar e pushar exigem PR própria. Persistir a spec antes da pergunta e a
+escolha, ação e resultado depois, conforme o contrato compartilhado. Se o snapshot faltar ou entrar
+em conflito, parar com as opções seguras de esclarecer ou não agir.
+
+Todo caminho do Step 8 termina pelo **passo 8d** (aviso no canal) antes da resposta final: a postagem do 8b, o 8c, `do-nothing`, `do-not-post` e o gate cancelado. A resposta de postagem do 8b é parcial, e a final fecha sempre com a linha `aviso-slack:`.
+
+#### GateSpec do Step 8
+
+O `id` deste gate é `review-post-action`. O snapshot é `{me, pr_author, pr_assignees,
+is_own_pr, is_assigned_pr, status, actionable_findings, reopen_candidates}`, com a origem de cada
+fato preservada. O renderer recebe somente as opções elegíveis, na ordem do ramo (8a ou 8b), com o
+`label` e a `description` desta tabela; o `effect` é o que se persiste e o que a description tem que
+representar (`${FLUX_ROOT}/shared/hitl.md`).
+
+| id | label | description | effect | preconditions |
+|---|---|---|---|---|
+| `apply-commits` | Aplicar correções em commits semânticos | Aplica os request-change + breaking-change + suggestion acionáveis no working tree, roda a verificação dos arquivos tocados, e commita semanticamente. Não posta nada. Sem push automático. | aplica correções e commita localmente, sem push | `is_own_pr`, há finding acionável |
+| `apply-and-push` | Aplicar e dar push | Igual acima, e ao final dá push na branch da PR. | aplica correções, verifica e publica na branch da PR | `is_own_pr`, há finding acionável |
+| `post-inline` | Postar comentários inline | Em vez de aplicar, posta o review na PR (mesmo menu de PR de terceiros, sem a opção de aprovar). Útil pra registrar sem mexer no código agora. | publica o subset escolhido como review `COMMENT`, sem aprovar | há comentário acionável |
+| `post-and-approve` | Postar e aprovar | Posta a revisão (prioridades + praise inline, event COMMENT) e, só depois de a postagem dar certo e o commit revisado continuar sendo o head da PR, aprova em chamada separada, sem corpo. Aprovar é decisão sua: só acontece se você escolher esta opção. | publica prioridades e praise, confere o HEAD e aprova em chamada separada | `!is_own_pr`, `status` permite aprovação |
+| `post-priorities-praise` | Prioridades + praise | Posta request-change + breaking-change + itens da lista PRIORIDADE + todos os praise inline, sem aprovar a PR. Padrão histórico do usuário. | publica prioridades e praise como `COMMENT`, sem aprovar | há comentário acionável |
+| `post-priorities` | Só prioridades | Posta request-change + breaking-change + itens da lista PRIORIDADE inline. Sem praise. | publica só prioridades como `COMMENT`, sem aprovar | há comentário acionável |
+| `post-all` | Tudo | Posta todos os comentários do review (request-change, breaking-change, question, suggestion, praise) inline. note nunca vai. | publica todos os comentários permitidos como `COMMENT`, sem aprovar | há comentário acionável |
+| `answer-reverified-threads` | Responder threads reverificadas | Para cada thread própria reaberta com réplica pendente (Passo 4b): posta réplica + reação 👍/👎 + resolve via GraphQL a que procedeu; mantém aberta, com a justificativa, a que não procedeu. Independente de postar review nova. | responde, reage e resolve somente threads que procedem | `reopen_candidates` não vazio |
+| `do-nothing` | Não fazer nada | Review fica só no board. Você decide depois. | encerra sem alterar working tree ou GitHub | sempre |
+| `do-not-post` | Não postar | Review fica só no board. Eu reviso antes de decidir. | encerra sem publicar no GitHub | sempre |
+
+A recomendada, quando o ramo tem uma, leva `(Recomendado)` no label, nunca é inferida pelo renderer e
+é a primeira do ramo. `post-and-approve` nunca é recomendada e fica na penúltima posição, antes da
+saída inócua (`${FLUX_ROOT}/shared/hitl.md`, "Como perguntar"). O renderer de cada gate segue
+`${FLUX_ROOT}/shared/hitl.md`, "Auto-resolução por tempo".
+
+**Segundo gate** (`id: review-reverified-threads`), só no ramo aprovar e com `reopen_candidates` não
+vazio, depois do primeiro: "Responder também as threads reverificadas?"
+
+| id | label | description | effect | preconditions |
+|---|---|---|---|---|
+| `answer-reverified-threads` | Sim (Recomendado) | Executa o 8b-bis para cada thread reverificada: posta a réplica e a reação definidas pelo veredito do Passo 4b; resolve as que procedem e mantém abertas, com a justificativa, as que procedem parcialmente ou não procedem. É independente da publicação de uma review nova e não aprova a PR. | responde, reage e resolve somente threads que procedem | `reopen_candidates` não vazio |
+| `keep-reverified-threads` | Não | Não posta réplicas, não reage e não altera o estado das threads reverificadas nesta rodada. | encerra sem tocar nas threads reverificadas | sempre |
 
 #### 8a. PR do próprio usuário (`IS_OWN_PR == true`)
 
@@ -521,50 +534,30 @@ Postar comentário pra si mesmo não agrega; o valor é aplicar a correção. An
 gh pr edit $PR_NUMBER --repo $REPO_FULL --add-assignee "$ME"
 ```
 
-Perguntar:
-
-- **Header:** `Ação na PR?`
-- **Question:** `A PR #{number} é sua. O que fazer com as recomendações do review?`
-- **Options (nessa ordem):**
-  1. `Aplicar correções em commits semânticos (Recomendado)` — descrição: `Aplica os request-change + breaking-change + suggestion acionáveis no working tree, roda a verificação dos arquivos tocados, e commita semanticamente. Não posta nada. Sem push automático.`
-  2. `Aplicar e dar push` — descrição: `Igual acima, e ao final dá push na branch da PR.`
-  3. `Postar comentários inline` — descrição: `Em vez de aplicar, posta o review na PR (mesmo menu de PR de terceiros, sem a opção de aprovar). Útil pra registrar sem mexer no código agora.`
-  4. `Não fazer nada` — descrição: `Review fica só no vault. Você decide depois.`
-
-Se escolher 1 ou 2 → ir para **8c**. Se escolher 3 → usar a postagem de **8b**. Se 4 → terminar.
+Header `Ação na PR?`, question `A PR #{number} é sua. O que fazer com as recomendações do review?`,
+opções `apply-commits` (recomendada), `apply-and-push`, `post-inline`, `do-nothing`. As duas primeiras
+levam ao **8c**; `post-inline` abre o menu "demais vereditos" do **8b**, com qualquer `STATUS` (o
+GitHub não deixa aprovar a própria PR); `do-nothing` segue para o 8d, que declara `sem-postagem`.
 
 #### 8b. PR de terceiros (`IS_OWN_PR == false`) — publicar inline
 
-Abrir o GATE (single-select, protocolo em `${FLUX_ROOT}/shared/hitl.md`):
+Header `Postar na PR?`, question `Quer postar algum subset dos comentários direto na PR #{number}?`.
+A ordem depende do `STATUS` do Step 7, lido como já impresso, sem reanalisar. Menu que não cabe na
+ferramenta, nos dois ramos, segue `${FLUX_ROOT}/shared/hitl.md`, "Menu numerado (fallback e
+auto-resolução)":
 
-- **Header:** `Postar na PR?`
-- **Question:** `Quer postar algum subset dos comentários direto na PR #{number}?`
-- **Options (nessa ordem):** depende do `STATUS` do Step 7, lido como já impresso, sem reanalisar o relatório.
+- **Veredito aprovar** (`approved`, `approved-with-suggestions`, `approved-with-questions`):
+  `post-priorities-praise` (recomendada), `post-priorities`, `post-all`, `post-and-approve`,
+  `do-not-post`, com as três primeiras na ordem do ramo "Demais vereditos". Em
+  `approved-with-questions`, a description de `post-and-approve` acrescenta `Atenção: aprovar libera
+  o merge com perguntas ainda abertas.` Sem comentário acionável (exceção do Step 7): só
+  `post-and-approve` (posta o corpo e o placar, sem comentários inline, e aprova) e
+  `do-not-post`, sem recomendada. Com `reopen_candidates`, o segundo gate, depois deste.
+- **Demais vereditos** (`request-changes`, ausente ou não reconhecido) e o `post-inline` do 8a:
+  `post-priorities-praise` (recomendada), `post-priorities`, `post-all`, `answer-reverified-threads`
+  (só com `reopen_candidates`), `do-not-post`.
 
-**Veredito aprovar** (`approved`, `approved-with-suggestions` ou `approved-with-questions`; só PR de terceiros). O menu tem no máximo 4 opções, o limite do `AskUserQuestion`:
-
-  1. `Postar e aprovar (Recomendado)` — descrição: `Posta a revisão (prioridades + praise inline, event COMMENT) e, só depois de a postagem dar certo e o commit revisado continuar sendo o head da PR, aprova em chamada separada, sem corpo. Aprovar é decisão sua: só acontece se você escolher esta opção.`
-  2. `Prioridades + praise` — descrição: `Posta request-change + breaking-change + itens da lista PRIORIDADE + todos os praise inline, sem aprovar a PR. Padrão histórico do usuário.`
-  3. `Tudo` — descrição: `Posta todos os comentários do review (request-change, breaking-change, question, suggestion, praise) inline. note nunca vai. Para só prioridades, sem praise, use o campo livre "Other".`
-  4. `Não postar` — descrição: `Review fica só no vault. Eu reviso antes de decidir.`
-
-- Em `approved-with-questions`, a opção 1 perde a marca `(Recomendado)` e a recomendada passa a ser `Prioridades + praise (Recomendado)`; a descrição da opção 1 acrescenta: `Atenção: aprovar libera o merge com perguntas ainda abertas.`
-- Sem comentário acionável (exceção do Step 7), o menu tem só `Postar e aprovar (Recomendado)` (posta o corpo e o placar, sem comentários inline, e aprova) e `Não postar`.
-- Com `REOPEN_CANDIDATES` não vazio, depois da primeira pergunta fazer uma **segunda** pergunta single-select, `Responder também as threads reverificadas?`, com `Sim` (executa o 8b-bis) e `Não`. A descrição de `Sim` é a da opção `Responder threads reverificadas` abaixo.
-
-**Demais vereditos** (`request-changes`, `STATUS` ausente ou não reconhecido) e **PR própria** (inclusive quando o 8a reutiliza este menu pela opção `Postar comentários inline`, porque o GitHub não permite aprovar a própria PR): o menu é o de sempre, sem opção de aprovar.
-
-  1. `Prioridades + praise (Recomendado)` — descrição: `Posta request-change + breaking-change + itens da lista PRIORIDADE + todos os praise inline. Padrão histórico do usuário.`
-  2. `Só prioridades` — descrição: `Posta request-change + breaking-change + itens da lista PRIORIDADE inline. Sem praise.`
-  3. `Tudo` — descrição: `Posta todos os comentários do review (request-change, breaking-change, question, suggestion, praise) inline. note nunca vai.`
-  4. **(só quando `REOPEN_CANDIDATES` não está vazio)** `Responder threads reverificadas` — descrição: `Para cada thread própria reaberta com réplica pendente (Passo 4b): posta réplica + reação 👍/👎 + resolve via GraphQL a que procedeu; mantém aberta, com a justificativa, a que não procedeu. Independente de postar review nova.`
-  5. `Não postar` — descrição: `Review fica só no vault. Eu reviso antes de decidir.`
-
-> A opção marcada `(Recomendado)` é sempre a primeira do menu, exceto em `approved-with-questions`, onde é `Prioridades + praise`, segunda.
-> O fallback textual numerado, sem o limite de 4 opções, pode listar todas as opções de uma vez: `Postar e aprovar`, `Prioridades + praise`, `Só prioridades`, `Tudo`, `Responder threads reverificadas` (quando houver) e `Não postar`.
-> Para rascunhar réplicas às threads abertas da PR, use `${FLUX_CMD}iterate <pr> --dry` (montar com o
-> `FLUX_CMD` do preflight, não com `/flux:` literal).
-> `Responder threads reverificadas` só existe quando o Passo 4b produziu `REOPEN_CANDIDATES`; sem reverificação nesta rodada, não há essa opção nem a segunda pergunta.
+> Para rascunhar réplicas às threads abertas da PR, use `${FLUX_CMD}iterate <pr> --dry`.
 
 Se o usuário escolher uma opção de postar (`Postar e aprovar`, `Prioridades + praise`, `Só prioridades` ou `Tudo`), montar a review e postar via `gh api`:
 
@@ -591,6 +584,10 @@ Regras para montar o payload (conforme `review-legend.md` — Banner do badge):
 - Cada comentário usa `side: "RIGHT"`. Range multi-linha → `start_line` + `line`. Linha única → só `line`.
 - **Validar os números de linha contra o diff real** antes de postar — os números no markdown do vault podem estar relativos a hunks ou desatualizados. Buscar a linha no novo arquivo (RIGHT side) procurando pelo trecho citado.
 - **O `body` da review segue `${FLUX_ROOT}/shared/review-body-template.md`** (fonte única): veredito em negrito no topo, `### Placar dos findings` com a tabela de badges (incluindo os zeros), a linha da legenda, e as seções opcionais de destaque. **Não escrever o corpo em prosa solta.** O placar é **contado a partir do payload que você está postando**, nunca de memória.
+- **O rodapé de proveniência do template é obrigatório e fica por último no `body` da review.** Usar
+  apenas os valores conhecidos desta sessão (`HARNESS_LABEL`, `FLUX_VERSION`, `MODEL`, `EFFORT`), com
+  a apresentação definida em `review-body-template.md`. Omitir `unknown`; nunca inferir valores nem
+  usar model/effort de specialists.
 - `praise` sobre arquivo inteiro novo (ex: `.changeset/*`) vai no `body` da review (não dá pra inline em "arquivo todo"), como seção com banner próprio, e entra no placar marcado como "no corpo".
 - O `body` de cada comentário É o corpo do finding correspondente, que **já abre com o banner-imagem**
   (`[![{badge}]({img-url})]({link-url}) **título** — corpo`). **Confira que cada body começa com `[![`
@@ -599,7 +596,7 @@ Regras para montar o payload (conforme `review-legend.md` — Banner do badge):
 - **Sem em-dashes** nos textos publicados quando `NO_EMDASH == true` (regra global — usar vírgula, dois-pontos, parênteses).
 - Se a PR está em repo cross-org sem acesso de escrita, capturar o erro do `gh api` e reportar ao usuário sem retentar.
 
-Após `gh api` retornar sucesso (com `html_url` da review), responder no chat **só** com:
+Após `gh api` retornar sucesso (com `html_url` da review), a resposta de postagem é esta, e a resposta final só sai depois do 8d, que acrescenta a linha `aviso-slack:`:
 
 ```
 Review postada: {html_url}
@@ -628,11 +625,12 @@ gh api -X POST repos/{owner}/{repo}/pulls/{number}/reviews -f event=APPROVE -f c
 
 Resposta no chat de `Postar e aprovar`, em vez da acima: a mesma, acrescida de `PR #{number} aprovada.` quando a aprovação deu certo, `Aprovação falhou: {erro}. A revisão continua postada; a PR não foi aprovada.` quando falhou, ou `A PR mudou desde a revisão; não aprovei. A revisão continua postada.` quando o head divergiu.
 
-Se o usuário escolher "Não postar" ou cancelar a question, apenas terminar (sem mensagem extra).
+Se o usuário escolher "Não postar" ou cancelar a question, nada é postado: seguir para o 8d, que fecha com `aviso-slack: nao-aplicavel (sem-postagem)`.
 
-Se o usuário escolher `Responder threads reverificadas` (ou responder `Sim` à segunda pergunta), seguir para **8b-bis** abaixo —
-nada impede escolher isso numa rodada seguinte depois de já ter postado com `Postar e aprovar`, `Prioridades + praise`, `Só prioridades` ou `Tudo` noutra, já que são
-ações independentes sobre coisas diferentes (review nova vs. threads antigas).
+Depois de uma postagem que deu certo, seguir para o **8d** antes de responder.
+
+Se o usuário escolher `Responder threads reverificadas` (ou `Sim` na segunda pergunta), seguir para
+**8b-bis**; é independente da postagem de uma review nova.
 
 #### 8b-bis. Fechar as threads reverificadas do Passo 4b
 
@@ -673,6 +671,58 @@ Regras:
 
 Resposta no chat ao final: tabela curta `{finding | aplicado/pulado | arquivos}`, depois `{commit(s) SHA, resultado da verificação, e range de push se houve}`. Sinalizar findings pulados (improcedentes/ambíguos) e o que precisa de decisão do usuário.
 
+#### 8d. Aviso no canal de PR (nunca posta)
+
+Roda em **todo** caminho que passou pelo Step 8, antes da resposta final: depois da postagem do 8b (com ou
+sem aprovação), e também quando o usuário escolheu `do-not-post` ou `do-nothing`, cancelou o gate ou o 8c
+aplicou correções. Elegibilidade e declaração têm fonte única em `${FLUX_ROOT}/shared/slack-directory.md`,
+seção "Aviso no canal de PR: elegibilidade e declaração"; a lista de motivos não se repete aqui.
+
+1. Resolver `directory_status` (campo `slack` do `flux preflight --json`, ou a leitura do manifesto e do
+   arquivo). Afirmar que o diretório não existe sem essa leitura é falha do elo.
+2. Aplicar a ordem de motivos do shared. Nada foi postado nesta execução (`do-not-post`, `do-nothing`,
+   falha na postagem, 8c): `sem-postagem`, sem gate.
+3. Elegível: o desfecho escolhe o intent do canal.
+
+| desfecho | intent |
+|---|---|
+| `Postar e aprovar` com a aprovação feita, sem comentário inline além de `praise` | `review-aprovada` |
+| `Postar e aprovar` com a aprovação feita e ao menos um comentário inline que não seja `praise` | `review-aprovada-com-comentarios` |
+| postagem sem aprovar, **rodada 2 em diante**, com ao menos um comentário inline que não seja `praise` | `review-novos-pontos` |
+| postagem sem aprovar na 1ª rodada, ou rodada 2+ sem comentário além de `praise` (inclui aprovação que falhou ou com head divergente) | `review-comentada` |
+
+Rodada 2 em diante = há rodada anterior desta PR no vault (Passo 3b) **ou** review anterior da própria
+conta (`ME`) na PR, ambos lidos **antes** da postagem (Step 3 e 3b), nunca depois: a review recém-postada
+não conta. Os dois sinais só contam rodadas, nunca mudam o conteúdo do review.
+
+4. Algum canal do diretório com o intent do desfecho: abrir o gate `review-slack-notice` (`GateSpec` de
+   `${FLUX_ROOT}/shared/hitl.md`; renderer conforme "Auto-resolução por tempo" do mesmo arquivo),
+   single-select, "Avisar no canal de PR ({desfecho})?". O `snapshot` é `{directory_status, intent,
+   canais_com_o_intent, rodada, desfecho}`.
+
+| id | label | description | effect | preconditions |
+|---|---|---|---|---|
+| `draft-notice` | Rascunhar aviso em `<nome do canal>` | Roda o `${FLUX_CMD}reply` com o intent do desfecho: acha o pedido de review no canal, rascunha a réplica na thread dele, mostra o preview e só então salva o rascunho. Nunca posta. | delega ao `reply`, que salva rascunho no Slack | canal com o intent do desfecho |
+| `skip-notice` | Agora não | Não avisa no canal. | encerra sem tocar no Slack | sempre |
+
+   Uma opção `draft-notice` por canal, na ordem do diretório. Com um canal só, ela leva `(Recomendado)`;
+   com mais de um, nenhuma é recomendada.
+5. Aceitar roda `${FLUX_CMD}reply` com uma frase de `match` literal do intent do desfecho (a primeira da
+   lista), o nome do canal (primeiro alias; sem `aliases`, o slug) e a URL completa da PR
+   (`https://github.com/<REPO_FULL>/pull/<PR_NUMBER>`), tudo numa string entre aspas. O `reply` acha a
+   mensagem do pedido no canal, rascunha a réplica na thread dela marcando quem pediu, **mostra o preview**
+   e só então salva o rascunho. O review não lê o Slack, não posta e não salva rascunho. O veredito
+   (`approved` ou `commented`) é conhecido pela sessão e alimenta o gate de status do `reply`.
+6. Canal sem o intent do desfecho, mas com `review-feita`: sem gate, e a resposta ganha uma linha antes da
+   do `aviso-slack:`: `Para avisar no canal: ${FLUX_CMD}reply avisar review feita na PR #{number} em <alias do
+   canal>` (com mais de um canal, o alias de cada um; com `FLUX_CMD` indisponível, omitir a linha). O motivo
+   declarado é `sem-intent-no-canal`.
+
+A resposta final do review termina **sempre** com a linha de declaração do shared, uma por execução:
+`aviso-slack: oferecido ({intent})` quando o gate abriu (qualquer escolha) ou
+`aviso-slack: nao-aplicavel ({motivo})`. Com `run_id:` na invocação, registrar o gate do 8d (item 2 de
+"Registro do run").
+
 ## Pipeline `doc` (review de documento / RFC)
 
 Espelha o pipeline `pr` em estrutura (coletar → delegar → gravar → ofertar ação), mas o artefato é
@@ -708,9 +758,8 @@ não deixar claro, confirmar com:
 ${MCP_DOCS}__get_file_permissions  { fileId: docId }
 ```
 
-Co-autoria conta como própria: se o usuário é um dos autores, `IS_OWN_DOC = true`. Na dúvida
-irredutível, tratar como `true` (o custo de gerar respostas que ele não vai usar é baixo; o de omitir
-é ele descobrir as threads na mão).
+Co-autoria conta como própria. Na dúvida irredutível, `IS_OWN_DOC = true` (respostas a mais custam
+menos que respostas a menos).
 
 **Guardar `OPEN_THREADS`** = os `commentThreads` com `status: OPEN`, cada um com `{n, autor, texto
 verbatim, trecho ancorado, commentId}`. O trecho ancorado sai dos marcadores
@@ -719,13 +768,9 @@ thread. Threads `RESOLVED` viram contexto (não repetir o ponto), não entram em
 
 ### d2. Rodadas anteriores (vault)
 
-```bash
-ls <VAULT_ROOT>/0-inbox/ | grep -E "flux-review-doc.*\.md$" | sort
-```
-
-Se houver review anterior do mesmo doc (mesmo `source_url` no frontmatter), ler a seção
-`## Comentários de Review` e guardar como `PREV_REVIEW_COMMENTS` (instrução ao subagent: não repetir
-findings já cobertos). Senão, `null`.
+Mesma resolução do 3b com a `case_key` `doc:<file_id>`; nota legada `flux-review-doc-*` com o mesmo
+`source_url` também conta. Da rodada mais recente, os comentários de review viram
+`PREV_REVIEW_COMMENTS` (o subagente não repete o que já foi coberto). Nenhuma: `null`.
 
 ### d3. Detectar repos referenciados + checkouts locais
 
@@ -744,7 +789,7 @@ Use a Task tool com `subagent_type: <DOC_REVIEWER>`, passando:
 - `AGENT_REPORT`(s) quando houver (como evidência, não verdade cega)
 
 O subagent retorna `SUMARIO`, `COMENTARIOS` (cada um com **Trecho no doc** + **Comentário**, ancorado
-em `§seção "trecho verbatim"`), `CHECKLIST`, `VEREDITO`, `STATUS`, `PRIORIDADE`, `TLDR`, `RESUMO_EXEC`.
+em `§seção "trecho verbatim"`), `CHECKLIST`, `VEREDITO`, `STATUS`, `PRIORIDADE`, `RESUMO` e `RESUMO_EXEC` (que viram o `Resumo` e o `Resumo executivo` da rodada, nunca um heading `TL;DR`).
 Guardar como `FINAL_REPORT`. Se o output vier mal formatado, mostrar o erro e não gravar.
 
 **Instruções obrigatórias ao subagent (as três vêm das disciplinas de amarração e ações do template):**
@@ -766,12 +811,11 @@ Guardar como `FINAL_REPORT`. Se o output vier mal formatado, mostrar o erro e n�
    sem `RESPONDER`, ou `Inserir` em forma de instrução são output mal formatado: rejeitar e pedir de
    novo. Se `IS_OWN_DOC == false`, não gerar `ACOES`.
 
-### d5. Computar nome do arquivo
+### d5. Onde gravar
 
-- Slug do doc = título em kebab-case (sem stopwords longas).
-- Filename: `YYYY-MM-DD-HHMM-flux-review-doc-{slug}.md` (HHMM da hora local).
-- Re-runs no mesmo doc/dia: sufixar `-v2`, `-v3`.
-- Path: `<VAULT_ROOT>/0-inbox/{filename}`.
+Seção `## 🔎 Review · doc <título>` do board resolvido no d2, uma rodada por execução (heading no template). Sem
+board, nasce um no perfil review: `<VAULT_ROOT>/0-inbox/YYYY-MM-DD-HHMM-flux-review-doc-{slug}.md`,
+`type: doc-review`.
 
 ### d6. Renderizar template e gravar
 
@@ -784,11 +828,10 @@ adaptada a documento:
   a seção "Amarração de trechos" do template exige (header, campo `Trecho no doc:`, coluna `local` do
   painel). Sem `head_sha`/permalink de código; quando o doc afirmar algo sobre um repo, linkar o
   permalink no branch default do repo citado.
-- Frontmatter: `type: doc-review`, `source_url` (no lugar de `pr_url`/`head_sha`), `execution_status: open`,
-  `own_doc`, `counts`, `actions: {N}` (quando `IS_OWN_DOC == true`), `status` (vocabulário novo),
-  `parent: "[[_index]]"`.
-- `## 📎 Escopo` vira "Repos referenciados" (lista linkada). Manter `## TL;DR` e `## Resumo Executivo`
-  ao final (seções próprias do doc-review).
+- Frontmatter do board: `source_url`, `own_doc`, `counts`, `actions: {N}` (quando
+  `IS_OWN_DOC == true`) e `status` da rodada mais recente, mais `case_keys` e a linha desta sessão em `provenance.runs`.
+- `📎 Escopo` vira "Repos referenciados" (lista linkada). `Resumo` e `Resumo executivo` ao final da
+  rodada, conforme o perfil doc do template (sem heading `TL;DR`).
 - **Quando `IS_OWN_DOC == true`: gravar `## ⚡ Ações no documento`** logo após o painel e antes de
   `## 🔎 Findings`, preenchida com o `ACOES` retornado pelo subagent (seção d4). É obrigatória, não
   opt-in. Se `OPEN_THREADS` estiver vazio e não houver ação de edição, a seção entra com a linha
@@ -798,12 +841,12 @@ adaptada a documento:
 - Quando `IS_OWN_DOC == false`: sem seção `⚡ Ações no documento`. Sugestões ficam em prosa nos findings.
 - Disciplina de links, regra de ouro do painel, regras de escrita e tradução de STATUS: todas no template.
 
-Gravar com a Write tool no path calculado (Step d5).
+Gravar com Write (board novo) ou Edit (board existente), no board do Step d5.
 
 ### d7. Resposta no chat
 
 ```
-Review do doc salvo em {caminho-completo}.
+Review do doc gravada no board {caminho-completo}.
 
 Veredito: {STATUS} — {1 frase do veredito}.
 ```
@@ -812,10 +855,9 @@ Não repetir o conteúdo do review no chat. O arquivo é a fonte de verdade.
 
 ### d8. Ação pós-review (doc)
 
-Documentos não aceitam comentário inline via API neste fluxo. Após gravar, oferecer via
-GATE (`${FLUX_ROOT}/shared/hitl.md`), single-select. **O menu muda conforme `IS_OWN_DOC`**, porque em doc próprio o
-artefato já traz as ações e as réplicas prontas na seção `⚡ Ações no documento` — gerar um bloco
-separado para colar seria redundante.
+Documentos não aceitam comentário inline via API neste fluxo. Após gravar, oferecer via GATE
+(`${FLUX_ROOT}/shared/hitl.md`), single-select, com o menu conforme `IS_OWN_DOC` (em doc próprio as
+ações e réplicas já estão na rodada).
 
 #### d8a. Doc próprio (`IS_OWN_DOC == true`)
 
@@ -837,7 +879,7 @@ separado para colar seria redundante.
   1. `Gerar bloco "comentários para colar no Doc" (Recomendado)` — anexa ao final do arquivo do
      vault um bloco com os `request-change` + `breaking-change` + `question` + `praise` formatados
      para colar manualmente no Google Doc (cada um com o trecho a marcar). Não posta nada.
-  2. `Não fazer nada` — review fica só no vault.
+  2. `Não fazer nada` — review fica só no board.
 
 Em seguida (independente da escolha), seguir para a etapa **Bootstrap de repo-owner** se algum repo
 referenciado não tiver suite no ambiente.
@@ -849,18 +891,14 @@ Acionada em **qualquer verbo**, depois de gravar o artefato, quando **L2 está a
 Contrato completo (quando oferecer, como a oferta é redigida, o que a suite contém):
 `${FLUX_ROOT}/shared/bootstrap-specialists.md`. **Não duplicar a lógica aqui.**
 
-**Aceitar a oferta dispara `${FLUX_CMD}equip <repo> --agents-only`**, que é quem de fato gera: os
-gates de destino de escrita e de manifesto vivem lá, num verbo só, em vez de espalhados por quatro
-elos. O review oferece e sai da frente.
-
-Ponto que o review não pode esquecer: a suite gerada é **L2, fora do repositório**. Se o repo já tem
-agents de review próprios, eles são L3, já entraram na review por descoberta, e o `equip` não os
-toca.
+**Aceitar dispara `${FLUX_CMD}equip <repo> --agents-only`**, que gera e tem os gates de escrita; o
+review só oferece. A suite gerada é **L2, fora do repositório**; agents de review do próprio repo são
+L3, já entraram por descoberta, e o `equip` não os toca.
 
 ## Notas finais
 
+- Sem em-dashes (—) em qualquer texto que o usuário possa colar ou postar (review, commit, issue, bloco para o Doc) quando `NO_EMDASH == true`
 - Sempre PT-BR com acentuação correta no conteúdo do review (frontmatter pode ficar em inglês onde já era padrão: `type`, `status`)
-- Sem em-dashes (—) em qualquer texto que o usuário possa colar/postar quando `NO_EMDASH == true`
 - Se o subagent retornar erro ou output mal formatado, mostre o erro e **não** grave arquivo parcial
 - Se faltar `gh` autenticado (pipelines `pr` e Bootstrap), peça ao usuário pra rodar `gh auth login` e aborte
 - Se o Drive MCP não estiver disponível/autenticado (pipeline `doc`), avise e aborte sem gravar parcial
