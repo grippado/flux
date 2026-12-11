@@ -125,9 +125,12 @@ explícita no chat, quando qualquer destas condições valer:
 - a sessão é headless (o bloco de preflight traz `gate_signal:`): vale o sinal `flux-gate/1` de
   [`hitl.md`](hitl.md), "Execução headless".
 
-Depois da comprovação, e só então, a semântica do token passa a ser a do Codex: só os dois
-primeiros casos declaram `pergunta estruturada ausente`. Recusa, dispensa, menu que não cabe e sessão
-headless seguem o numerado sem o token. Antes dela vale o estado atual, acima, que o Codex não tem.
+O registro da comprovação também mede se a tool `question` se resolve sozinha por tempo. A linha do
+OpenCode na tabela de [`hitl.md`](hitl.md), "Auto-resolução por tempo", é decidida junto com esse
+registro, e até lá fica como está.
+
+O token de cada queda, antes e depois da comprovação, vive só no [`preflight.md`](preflight.md),
+Passo 5.
 
 ### Adaptador de instruções de agente
 
