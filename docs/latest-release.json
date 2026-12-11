@@ -1,23 +1,23 @@
 {
   "latest": {
-    "version": "1.45.1",
-    "tag": "v1.45.1",
-    "published_at": "2026-10-06T21:23:13Z",
-    "html_url": "https://github.com/grippado/flux/releases/tag/v1.45.1",
+    "version": "1.56.1",
+    "tag": "v1.56.1",
+    "published_at": "2026-12-10T03:43:31Z",
+    "html_url": "https://github.com/grippado/flux/releases/tag/v1.56.1",
     "summary": {
-      "en": "📝 docs(review): carimbar proveniência da review",
-      "pt": "📝 docs(review): carimbar proveniência da review"
+      "en": "New flux:prospect verb gathers code, sources and sent web links into a pre-briefing that flux:refine inherits.",
+      "pt": "Novo verbo flux:prospect junta código, fontes e links web enviados num pré-briefing que o flux:refine herda."
     },
     "changelog_source": "tag_message"
   },
   "previous": {
-    "version": "1.45.0",
-    "tag": "v1.45.0",
-    "published_at": "2026-10-02T16:20:42Z",
-    "html_url": "https://github.com/grippado/flux/releases/tag/v1.45.0",
+    "version": "1.56.0",
+    "tag": "v1.56.0",
+    "published_at": "2026-12-04T13:33:34Z",
+    "html_url": "https://github.com/grippado/flux/releases/tag/v1.56.0",
     "summary": {
-      "en": "Gate signal protocol (flux-gate/1) and the gate_signal field move into the shared contracts so skills can report pending human decisions in headless runs.",
-      "pt": "Protocolo de sinal de gate (flux-gate/1) e campo gate_signal entram nos contratos shared, para as skills sinalizarem decisão humana pendente em execuções headless."
+      "en": "flux:equip --l3-pr proposes a draft PR for explicitly read-only L3 agents, with separate write and publish approvals.",
+      "pt": "flux:equip --l3-pr prepara uma PR draft para agents L3 explicitamente read-only, com aprovações separadas para escrita e publicação."
     },
     "changelog_source": "tag_message"
   },

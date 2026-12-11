@@ -229,6 +229,9 @@ Dois princípios sustentam isso:
                              ┆ sugeridos antes, exigidos por nada
                              ▼
         ideia / thread / bug relatado / link de telemetria
+                    ┆
+                    ┆ (opcional) flux:prospect: junta insumos num board;
+                    ┆ o handoff é flux:refine <path do board>
                     │
         ┌───────────┼───────────┬───────────┐
         │(opcional) │(opcional) │ (direto)  │
@@ -305,7 +308,7 @@ o `refine`; quando ele já nomeia as correções, é direto para o `issue`.
 Acima do ciclo, e fora dele, moram dois verbos que não tratam de uma entrega:
 
 - [`flux:map`](plugins/flux/skills/map/SKILL.md) — o verbo de **sanidade**. Levanta a instalação inteira nesta máquina (raízes de agents, manifestos, repos, as três lentes de cada um, colisões de nome), grava o índice que os demais elos consomem, e relata o que está torto com a remediação de cada caso. Executando de novo, mostra o **delta**: agents novos, repos novos, suites que quebraram. E não para no diagnóstico: item a item, ele **despacha** o `flux:equip` para consertar o que você aceitar, vários repos em paralelo, reconciliando o índice no fim. É o candidato natural a primeiro comando numa máquina nova.
-- [`flux:equip`](plugins/flux/skills/equip/SKILL.md) — o verbo de **preparo**. Equipa um repo com o motor de execução e a suite de specialists que os elos consomem, e expõe a L3 do repo quando ela existe e não está alcançável. Entra quando falta alguma dessas camadas, e sai.
+- [`flux:equip`](plugins/flux/skills/equip/SKILL.md) — o verbo de **preparo**. Equipa um repo com o motor de execução e a suite de specialists que os elos consomem, e expõe a L3 do repo quando ela existe e não está alcançável. Com `--l3-pr` (opt-in), propõe uma **PR draft** que leva os agents L3 de review do repo para o `.claude/agents/` de outro repo, com prévia de paths, diff e conflitos, e duas autorizações separadas: escrever e commitar numa worktree do destino, depois push e abertura da PR. Cancelar antes da primeira não deixa rastro; arquivo existente nunca é sobrescrito. Entra quando falta alguma dessas camadas, e sai.
 
 A divisão entre os dois é limpa: **`map` levanta, propõe e despacha; `equip` é quem escreve o reparo.** Nenhum conserto acontece fora do verbo que é dono do gate daquela escrita, e recusar tudo no gate deixa o `map` sendo o que ele era, um levantamento — a propriedade que faz dele um comando que se roda sem medo.
 
@@ -320,6 +323,7 @@ ponto para transformar um caso em comunicação embasada, não apenas depois do 
 
 | Comando | Entrada | Saída | Escreve? |
 |---------|---------|-------|----------|
+| [`flux:prospect`](plugins/flux/skills/prospect/SKILL.md) | ideia, thread do Slack, PR, ticket, com links web enviados | pré-briefing no board de exploração: insumos do código, das fontes e dos links, **sem busca na web** | vault; **nunca** escreve PRD ou TRD, **nunca** cria issue |
 | [`flux:probe`](plugins/flux/skills/probe/SKILL.md) | alvo(s) de telemetria (Sentry, Datadog) | dossiê quantificado: distribuições, percentis, plausibilidade, cliente contra servidor e o cruzamento com o código | vault; **nunca** cria issue, **nunca** muda estado na fonte |
 | [`flux:refine`](plugins/flux/skills/refine/SKILL.md) | ideia, thread do Slack, bug, ticket | PRD + TRD + plano de slices no board, embasados em código real | vault; **nunca** cria issue |
 | [`flux:issue`](plugins/flux/skills/issue/SKILL.md) | thread do Slack, texto livre, PR | issue de alta qualidade, embasada via specialists | rascunho no vault; cria no Linear só após aprovação |
@@ -329,9 +333,11 @@ ponto para transformar um caso em comunicação embasada, não apenas depois do 
 | [`flux:iterate`](plugins/flux/skills/iterate/SKILL.md) | PR | correções aplicadas, réplicas postadas, threads resolvidas, CI vigiado | sim (`--dry` rascunha read-only) |
 | [`flux:land`](plugins/flux/skills/land/SKILL.md) | issue/feature multi-PR | ordem de merge, validação de regressão, go/no-go | mantém PRs merge-ready; **nunca mergeia** |
 | [`flux:chain`](plugins/flux/skills/chain/SKILL.md) | cadeia de elos (`review>iterate`) + alvo do primeiro elo | validação da gramática antes de rodar, baton entre os elos, um banner por elo; cada elo mantém os próprios gates | não escreve por conta; escreve o que cada elo escreve. Hoje executa só `review>iterate` |
-| [`flux:reply`](plugins/flux/skills/reply/SKILL.md) | permalink de thread | rascunho Slack-safe + ata no vault | salva rascunho; **nunca posta sozinho** |
-| [`flux:equip`](plugins/flux/skills/equip/SKILL.md) | repo | motor de execução (L0) + suite de specialists local (L2) + L3 exposta | sim, **fora do repo alvo**, pelo contrato de destino; manifesto só sob gate |
+| [`flux:reply`](plugins/flux/skills/reply/SKILL.md) | permalink de thread | rascunho Slack-safe + ata no vault | salva rascunho; **nunca posta sozinho**. O `flux:build` oferece chamá-lo para pedir review no canal de PRs e o `flux:review` e o `flux:iterate`, para avisar o resultado na thread do pedido (aprovação, comentários, threads endereçadas ou em aberto). Mostra o preview antes de salvar; só o `--auto` chamado pelo `flux:iterate` (watch e `--auto`) salva sem gate, sempre como rascunho |
+| [`flux:equip`](plugins/flux/skills/equip/SKILL.md) | repo | motor de execução (L0) + suite de specialists local (L2) + L3 exposta | sim, **fora do repo alvo**, pelo contrato de destino; manifesto só sob gate. Com `--l3-pr`, só como PR draft, após dois gates |
 | [`flux:map`](plugins/flux/skills/map/SKILL.md) | nada (a máquina) | inventário das lentes, delta desde a última execução, relatório de integridade | o índice `flux-agents.json`; os consertos **despacha ao `equip`**, nunca escreve por conta |
+
+**Um board por sessão, um board por caso.** Tudo o que uma sessão faz, de qualquer verbo e das skills de fora do flux que rodarem junto, entra numa nota só no vault; e o caso (a PR, o ticket, a thread) volta ao mesmo board nas sessões seguintes, em qualquer harness. O `provenance` do board lista as sessões em `runs`, uma linha por sessão, com id de sessão, harness, máquina e, quando o manifesto declara um lançador, o id da run dele, e o corpo abre com um `## TL;DR` que diz o que está sendo feito agora. Contrato em [`board-template.md`](plugins/flux/shared/board-template.md).
 
 `flux:equip` e `flux:map` são os dois verbos **fora do ciclo**: nenhum trata de uma entrega. Os
 demais elos consomem coisas que não produzem — o motor que o `flux:build` despacha e os specialists
@@ -349,6 +355,7 @@ degradação e nunca como diagnóstico.
 - **`review` vs `iterate`** — `review` produz o parecer. `iterate` consome pareceres (inclusive de bots e humanos), verifica cada alegação **contra o código real**, aplica o que procede e defende o que não procede.
 - **`build` vs `/workflow` do repo** — `build` é o dispatcher: resolve repo e motor. O `/workflow` do repo é o motor: conhece os próprios testes, gates e padrão de PR. `build` nunca reimplementa motor.
 - **`iterate` vs `land`** — `iterate` fecha **uma** PR. `land` orquestra **N** PRs de uma entrega e delega o merge-ready de cada uma ao `iterate`.
+- **`prospect` vs `probe` e `refine`** — `prospect` junta *o que já se sabe* sobre uma ideia (código, fontes passadas e links enviados) e não conclui nada. `probe` mede produção. `refine` decide escopo e escreve PRD, TRD e plano, e herda o board do `prospect` quando recebe o path dele.
 - **`probe` vs `refine`** — `probe` responde *o que está acontecendo em produção*, medindo eventos. `refine` responde *por que isto importa e por onde começar*, medindo escopo. Um bug de produção passa naturalmente pelos dois, nessa ordem, e os dois escrevem no mesmo board.
 - **`refine` vs `issue`** — `refine` responde *por que isto importa, onde encosta e por onde começar*, e pode **recusar** o pedido por tamanho. `issue` escreve o corpo da issue e a cria no tracker. Rodando os dois, o board é um só e a prospecção não se repete; rodando só o `issue`, nada se perde além do PRD e do TRD.
 
@@ -375,6 +382,7 @@ flux/
     │   ├── sentry-prospector.md    agrega os eventos de uma issue de telemetria (sonnet, fan-out)
     │   └── datadog-prospector.md   interroga logs/APM do backend por pergunta (sonnet, fan-out)
     ├── skills/                     ← os verbos (globais, context-agnósticos)
+    │   ├── prospect/               opcional, ponto de partida: insumos antes do refinamento
     │   ├── probe/                  opcional, antes do ciclo: investiga telemetria de produção
     │   ├── refine/                 opcional, antes do ciclo: fast SDD numa rodada
     │   ├── issue/  build/  peek/
@@ -389,11 +397,11 @@ flux/
     ├── agents-index.md            mapa das lentes na máquina (o que existe e onde, nunca o que rodou)
     ├── review-agents.md           descoberta + reconciliação de specialists
     ├── review-legend.md           badges canônicos dos findings
-    ├── review-artifact-template.md formato do artefato de review no vault
+    ├── review-artifact-template.md conteúdo da seção de review do board
     ├── review-body-template.md    formato do corpo da review postada no GitHub
     ├── pr-attribution.md          carimbo flux:<verbo>@<versão> na linha de atribuição da PR
     ├── issue-template.md          formato da issue do flux:issue
-    ├── board-template.md          formato do board vivo (execução / iterate / delivery / conversa)
+    ├── board-template.md          o board: um por sessão, um por caso, N runs
     ├── worktree-discipline.md     todo fluxo que escreve opera em worktree dedicado
     ├── write-destination.md       onde artefato gerado pode nascer: cascata + guardas de symlink/git/dotfiles
     ├── chain.md                  gramática de chains: verbo, artefato, legalidade, baton, falha no meio
@@ -414,7 +422,7 @@ Esses nomes de variável são a única dependência de harness nos contratos com
 
 ### O manifesto de contexto
 
-Um `flux-context.json` num `.claude/` (ou `.cursor/`) de workspace ou repo. O comando procura o **mais próximo** subindo a árvore a partir do `cwd`, consultando `.claude/` antes de `.cursor/` em cada nível — mas proximidade sempre vence diretório. Achou → perfil declarado. Não achou → perfil genérico.
+Um `flux-context.json` num `.claude/` (ou `.cursor/`) de workspace ou repo. O comando procura o **mais próximo** subindo a árvore a partir da âncora, consultando `.claude/` antes de `.cursor/` em cada nível — mas proximidade sempre vence diretório. Achou → perfil declarado. Não achou → perfil genérico.
 
 ```json
 {
@@ -518,6 +526,11 @@ claude plugin validate .              # marketplace
 claude plugin validate ./plugins/flux # plugin + frontmatter de cada skill
 scripts/check-manifests.sh            # version e name iguais nos cinco manifests
 scripts/check-codex-agent-contract.sh # o adaptador Codex continua descrito nos shared/
+scripts/check-prune-parity.sh         # poda da varredura de manifestos igual no flux-context.md e na CLI; roda em CI
+scripts/check-context-ascent.sh       # todo verbo sobe a árvore por .claude/ e .cursor/ (ou aponta para o shared)
+scripts/check-shared-refs.sh          # toda referência a shared/<nome>.md existe, a declaração aviso-slack: está nos SKILLs, sem shared órfão; roda em CI
+scripts/test-check-shared-refs.sh     # fixtures do check-shared-refs.sh; roda em CI
+scripts/check-agents-hash.sh          # receita do hash do conjunto de agents no 1b do review-agents.md, e agents-index, map, equip e preflight apontam para ela
 shellcheck plugins/flux/scripts/*.sh  # recomendado ao tocar em scripts (ver "Scripts auxiliares")
 scripts/test-iterate-watch-gate.sh    # ao tocar em iterate-watch-gate.sh: gh e sleep falsos, sem rede e sem espera
 scripts/test-run.sh                   # writer do run (run.sh): schema, permissões, recusa de path absoluto; roda em CI
@@ -529,7 +542,24 @@ nenhum dos dois enxerga `.cursor-plugin/` nem `.codex-plugin/`. É por isso que 
 existe: um bump que esquece parte dos cinco passa verde nos dois `validate`, e o mesmo corpo de skills
 chega ao usuário com versão diferente conforme o harness. O `check-codex-agent-contract.sh` faz o
 mesmo pelo texto dos `shared/`: é um canário que falha se a descrição do adaptador Codex sumir de
-`codex-compat.md`, `preflight.md` ou `review-agents.md`. Os dois scripts rodam em CI
+`codex-compat.md`, `preflight.md` ou `review-agents.md`. O `check-shared-refs.sh` pega referência a `shared/<nome>.md` que não existe, SKILL que cita a seção de aviso do Slack sem declarar `aviso-slack:` e shared que ninguém cita (é heurística textual). O `check-context-ascent.sh` é o canário da
+subida do manifesto: falha se um SKILL listar `.claude/flux-context.json` sem o `.cursor/`
+correspondente a até 3 linhas, se um parágrafo descrever a subida (`subindo`, `sobe`, `sobem`, `subir`)
+só por `.claude/`, ancorar a raiz do workspace só no `.claude/` ou copiar o default de
+`SPECIALISTS_ROOT` sem os ramos `agents/review/*.md` e `.cursor/agents/`, em vez de apontar para
+`shared/flux-context.md`; e falha se o próprio `shared/flux-context.md` perder as quatro linhas do
+bloco canônico da subida ou um dos ramos do default de `specialists_root`. É heurística textual, não
+prova: lê parágrafo por parágrafo (blocos separados por linha em branco) e reconhece palavras, então
+uma redação nova pode escapar dele e um texto legítimo pode acendê-lo. Para esse segundo caso, a linha
+que contiver `<!-- context-ascent: ignore -->` sai da avaliação das regras de lista e de parágrafo (o
+marcador some na renderização do Markdown; a vigia do `flux-context.md` não o aceita); use com parcimônia e prefira reescrever o texto. O `check-agents-hash.sh` é o canário do hash do
+conjunto de agents: falha se o 1b do `review-agents.md` perder a receita, se o `find` dela divergir do
+comando canônico de descoberta, se `agents-index.md`, `preflight.md` (token `L3 stale`), `map` ou `equip` deixarem de apontar para ela, ou
+se algum outro arquivo do plugin parafrasear a descoberta (`**.md`) ou improvisar um `sha256sum`/`shasum`.
+Um uso legítimo de `sha256sum`/`shasum` sem relação com o hash de agents se resolve reescrevendo o
+trecho ou restringindo a regra no próprio script, sem marcador de ignore.
+O `test-run.sh` executa a receita contra symlink de arquivo e de diretório. Esses scripts
+rodam em CI
 ([`checks.yml`](.github/workflows/checks.yml)) a cada PR, então esquecer de rodá-los aqui custa uma
 ida ao GitHub, não uma regressão publicada.
 
@@ -551,6 +581,11 @@ O fluxo completo:
 
 1. Na PR, bumpe a versão nos cinco manifests (`.claude-plugin/marketplace.json`,
    `.cursor-plugin/marketplace.json` e os três de `plugins/flux/`) e rode `scripts/check-manifests.sh`.
+   **Um bump por PR.** Defina a versão uma vez, ao abrir a PR, e mantenha-a enquanto ela estiver
+   aberta ou draft. Correções pedidas em review, commits adicionais, rebases e novos checks pertencem
+   à mesma entrega e **não** geram bump empilhado. Só uma nova PR, criada sobre uma base que já contém
+   a release anterior, pode avançar novamente a versão. Se a PR ainda não foi mergeada, corrigir um
+   bump acidental de volta para a versão proposta é obrigatório.
    Se quiser um resumo próprio na landing, ponha no corpo da PR as linhas `Summary-en:` e `Summary-pt:`,
    cada uma no começo da linha e fora de bloco de código, em até 180 caracteres e sem travessão. O
    limite e o travessão são convenção: o workflow copia a linha como está, sem validar nem cortar.
