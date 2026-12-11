@@ -155,6 +155,9 @@ não tem `ScheduleWakeup` nem `SendMessage`. O que degrada, por verbo:
 
 - **`land`** e **`chain`**: abortam a fase de despacho porque `FLUX_CMD` fica `UNAVAILABLE` (abaixo),
   antes de chegar ao board-keeper por `SendMessage` ou à re-checagem agendada.
+- **`map`**: testa `FLUX_CMD` e degrada em vez de abortar: só a fase de conserto cai, como descrito em
+  "Elos que despacham irmãos no Codex" do [`codex-compat.md`](codex-compat.md), para onde aponta
+  "Elos que despacham irmãos no OpenCode", abaixo.
 - **`iterate`**: a passada roda inteira; o watch segue "Watch do iterate", abaixo.
 - **Board-keeper do `iterate` e do `reply`**: os dois criam o keeper quando o watch está ligado, e
   o watch é o default, antes de o verbo concluir que não há watch aqui. Sem `SendMessage`, não há
