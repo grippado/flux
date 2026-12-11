@@ -249,7 +249,18 @@ de irmão por `/flux/<verbo>` de dentro de subagente e o comportamento interativ
 ## Limites
 
 Worktrees, aprovação humana e verificação externa continuam obrigatórios. Suporte só ao OpenCode V2:
-o instalador recusa a 1.x. Mover o checkout quebra os symlinks em silêncio; reinstalar conserta. A
+o instalador recusa a 1.x. Mover o checkout quebra os symlinks em silêncio; reinstalar conserta.
+Instalador e CLI resolvem o destino cada um no seu ambiente: o instalador no shell da instalação, a
+CLI de novo na sessão OpenCode. `FLUX_OPENCODE_DIR` fora do default, ou `XDG_CONFIG_HOME` diferente
+entre os dois ambientes (OpenCode aberto por um launcher, por exemplo), precisa valer também na
+sessão, com o mesmo valor; senão a CLI não acha o manifesto e segue sem erro para os candidatos
+seguintes, até a `heuristica-cli`, que pode achar o cache de outra versão. A saída é exportar a mesma variável na sessão, ou `FLUX_HOME`. Valor relativo é
+resolvido contra cwds diferentes nos dois lados, então use caminho absoluto. O OpenCode troca o
+diretório de configuração global por `OPENCODE_CONFIG_DIR` quando ela está definida
+(`packages/util/src/global.ts` e `packages/cli/src/index.ts` do código do OpenCode), e nem o
+instalador nem a CLI consultam essa variável: quem a usa exporta `FLUX_OPENCODE_DIR` com o mesmo
+valor na instalação e na sessão. O instalador avisa quando o destino veio de `FLUX_OPENCODE_DIR`
+ou de `XDG_CONFIG_HOME`, quando é relativo e quando `OPENCODE_CONFIG_DIR` está definida. A
 detecção de `HARNESS` depende de variáveis que o OpenCode injeta na tool de shell
 (`OPENCODE_SESSION_ID`, `OPENCODE`, `AI_AGENT`), lidas no código e não documentadas como contrato:
 se mudarem, `HARNESS` cai para `unknown`, degradação honesta. Um Claude Code (ou `flux <verbo>`)

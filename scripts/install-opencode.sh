@@ -473,6 +473,24 @@ else:
     print('nenhum command de verbo instalado')
 PY
 
+if [ -n "${FLUX_OPENCODE_DIR:-}" ]; then
+  DEST_VAR="FLUX_OPENCODE_DIR"
+elif [ -n "${XDG_CONFIG_HOME:-}" ]; then
+  DEST_VAR="XDG_CONFIG_HOME"
+else
+  DEST_VAR=""
+fi
+if [ -n "$DEST_VAR" ]; then
+  echo "aviso: o destino veio de $DEST_VAR; a sessão do OpenCode precisa ver $DEST_VAR com o mesmo valor, senão a CLI do flux procura o manifesto em outro lugar. Alternativa: exportar FLUX_HOME na sessão." >&2
+fi
+case "$DEST" in
+  /*) ;;
+  *) echo "aviso: destino relativo ($DEST); a CLI do flux resolve o mesmo valor contra o diretório da sessão, não contra o desta instalação. Prefira um caminho absoluto." >&2 ;;
+esac
+if [ -n "${OPENCODE_CONFIG_DIR:-}" ] && [ -z "${FLUX_OPENCODE_DIR:-}" ]; then
+  echo "aviso: OPENCODE_CONFIG_DIR está definida e o flux não a consulta; para instalar onde o OpenCode lê, rode de novo com FLUX_OPENCODE_DIR=\"$OPENCODE_CONFIG_DIR\" e exporte a mesma variável na sessão." >&2
+fi
+
 cat <<EOF
 
 flux instalado em: $DEST
