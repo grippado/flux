@@ -47,8 +47,8 @@ ordem, parando no primeiro que existir:
    (`${FLUX_OPENCODE_DIR:-~/.config/opencode}/.flux-install.json`), quando é caminho absoluto com
    `shared/`. Sai com `flux_root_source: "opencode-install-manifest"`. Vem depois de `FLUX_HOME` e
    antes da heurística da CLI (`heuristica-cli`), que escolhe o cache de plugin de maior versão da
-   máquina. Manifesto legível com `source` que não vale gera aviso em `warnings[]` com o remédio
-   (rodar `scripts/install-opencode.sh` de novo); o formato do manifesto está em
+   máquina. Manifesto ilegível, ou legível com `source` que não vale, gera aviso em `warnings[]`
+   com o remédio (rodar `scripts/install-opencode.sh` de novo); o formato do manifesto está em
    [`opencode-compat.md`](opencode-compat.md), "Manifesto de instalação".
 
 Se nenhum resolver, é `UNAVAILABLE`: abortar informando que a instalação da família não foi
