@@ -60,7 +60,8 @@ fechadas, escape válido e sem caractere que não seja UTF-8 válido (como um su
 isolado); `name`, `description`, `user-invocable` e `readonly` como o instalador os usa. Aceita
 chave aninhada vazia seguida de irmã, `-` sozinho com o conteúdo do item na linha de baixo, lista
 na mesma coluna da chave dona (inclusive `requires:` seguida de `- x` na coluna 0) e escalar na
-linha seguinte à chave. `chave: # comentário` vale como chave vazia, e abre bloco aninhado quando a
+linha seguinte à chave (menos `name`, `description`, `user-invocable` e `readonly`, que o
+instalador lê na mesma linha). `chave: # comentário` vale como chave vazia, e abre bloco aninhado quando a
 linha seguinte é mais indentada, como no YAML.
 
 Recusa de propósito, mesmo quando o YAML carregaria: comentário inline num valor (inclusive depois
@@ -139,7 +140,10 @@ explícita no chat, quando qualquer destas condições valer:
   é consentimento);
 - o menu do gate não cabe na tool: nunca truncar opção em silêncio;
 - a sessão é headless (o bloco de preflight traz `gate_signal:`): vale o sinal `flux-gate/1` de
-  [`hitl.md`](hitl.md), "Execução headless".
+  [`hitl.md`](hitl.md), "Execução headless";
+- a tabela de [`hitl.md`](hitl.md), "Auto-resolução por tempo", põe o OpenCode na linha de
+  auto-resolução ou onde ela não pode ser descartada: a tool não é chamada e todo gate vai ao menu
+  numerado, como manda essa linha.
 
 O registro da comprovação também mede se a tool `question` se resolve sozinha por tempo; a linha
 que o OpenCode passa a ocupar é registrada na tabela de [`hitl.md`](hitl.md), "Auto-resolução por
