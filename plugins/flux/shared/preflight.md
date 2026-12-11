@@ -79,19 +79,17 @@ incluam o contexto de execução verificável.
 
 **`HARNESS`** — avaliar os marcadores de execução no ambiente do shell desta execução:
 
-1. Se `CODEX_THREAD_ID` estiver presente e não vazio, e `OPENCODE_SESSION_ID` não, `HARNESS` é `codex`. O Codex injeta esse
+1. Se `CODEX_THREAD_ID` estiver presente e não vazio, `HARNESS` é `codex`. O Codex injeta esse
    identificador nas execuções de ferramentas de shell; ele identifica a sessão ativa mesmo quando
    a CLI encontrou `FLUX_ROOT` por uma heurística que escolheu o cache de outro harness. Este é o marcador mais
-   específico e vence os marcadores da tabela; o único conflito que ele não resolve sozinho é com
-   `OPENCODE_SESSION_ID`, no passo 2. Usar somente a presença, nunca gravar o
-   valor do identificador. Isso não muda a resolução de `FLUX_ROOT`.
-2. Se `OPENCODE_SESSION_ID` estiver presente e não vazio, e `CODEX_THREAD_ID` não, `HARNESS` é
+   específico da derivação a partir dos marcadores da sessão e vence qualquer outro marcador
+   presente, inclusive `OPENCODE_SESSION_ID` e os marcadores do OpenCode da tabela. Usar somente a
+   presença, nunca gravar o valor do identificador. Isso não muda a resolução de `FLUX_ROOT`.
+2. Sem `CODEX_THREAD_ID`, se `OPENCODE_SESSION_ID` estiver presente e não vazio, `HARNESS` é
    `opencode`. O OpenCode injeta esse identificador no ambiente da tool de shell, e ele vence os
    marcadores da tabela pelo mesmo motivo do anterior: identifica a sessão ativa, enquanto
    `CLAUDECODE` ou uma variável de raiz de plugin podem ter sido herdados do terminal que abriu o
-   OpenCode. Só a presença conta, nunca o valor. Com `CODEX_THREAD_ID` e `OPENCODE_SESSION_ID`
-   presentes ao mesmo tempo, nenhum dos dois resolve sozinho: `HARNESS = unknown`, porque um deles
-   foi herdado e não há sinal verificável de qual.
+   OpenCode. Só a presença conta, nunca o valor.
 3. Sem nenhum dos dois, aplicar a tabela aos marcadores presentes. A presença de `CLAUDECODE`
    basta; `CLAUDE_CODE_ENTRYPOINT` e as variáveis de raiz de plugin precisam estar não vazias.
 
@@ -400,6 +398,7 @@ Tipos de requisito:
 | `vault` | `VAULT_ROOT` resolvido e o diretório existe |
 | `index` | o `flux-agents.json` existe e o `generated_by` é compatível. **Só isso**: o teste de frescor por repo é do elo, no momento em que ele sabe quais repos vai usar, e está em `${FLUX_ROOT}/shared/agents-index.md`. **Sempre `soft`, em elo nenhum `hard`** — nem nos que o escrevem, que abortariam na máquina onde são indispensáveis |
 | `mcp: <prefixo>` | as tools daquele prefixo estão disponíveis na sessão |
+| `web` | a sessão tem ferramenta do harness que lê a página de uma URL informada (ferramenta de busca e shell, como `curl`, não contam). **Sempre `soft`**, e só vai a `degradacoes:` quando havia URL a ler, com o token `leitura web ausente` |
 
 **Regra de fronteira:**
 
@@ -533,6 +532,11 @@ que o banner precisa ser.
 
 | token | quando | quem emite |
 |-------|--------|-----------|
+| `gh ausente` | o elo declara `bin: gh` como soft e o binário não está no `PATH`; é ausência do executável, não falha de autenticação nem de acesso a um repo | o elo que declarou o soft, no banner inicial; em `flux:equip`, o Step 4e também o reemite se o binário sumir antes da publicação |
+| `gh nao autenticado` | `gh auth status` falha para o host do destino aprovado; o repo pode continuar acessível após autenticação | `flux:equip`, Step 4e, quando o preflight de publicação falhar |
+| `destino GitHub inacessivel` | autenticação passou, mas `gh repo view` não consegue ler o destino `owner/name` aprovado | `flux:equip`, Step 4e, quando o preflight de publicação falhar |
+| `sem permissao de escrita GitHub` | `gh repo view` identifica o destino aprovado, mas `viewerPermission` não permite criar a branch e PR | `flux:equip`, Step 4e, quando o preflight de publicação falhar |
+| `destino sem checkout local` | no modo `--l3-pr`, o `owner/name` escolhido não tem checkout local utilizável para criar uma worktree; reemitir o banner após a escolha, com `destino: nao resolvido`, e parar antes da prévia | `flux:equip`, Step 4e, após o Gate A |
 | `L3 stale` | a lente L3 roda por espelho (degrau 1 da escada) e a origem mudou desde `synced_from_sha256`, com o hash atual da origem recalculado pela receita do hash do conjunto (1b do `${FLUX_ROOT}/shared/review-agents.md`) | o elo que resolveu as lentes |
 | `indice ausente` | não há `flux-agents.json` na raiz de agents | idem |
 | `indice stale` | há índice, e ele não passou o teste de frescor | idem |
@@ -545,12 +549,16 @@ que o banner precisa ser.
 | `transporte mcp` | um canal com dois caminhos (`${FLUX_ROOT}/shared/api-first.md`) foi servido pelo MCP em vez da API — sai com o canal e o motivo em grafia fixa: `transporte mcp (linear: sem token \| token nao autentica \| token mal formatado \| alvo nao enxergado \| canario falhou \| leitura falhou \| opt-out)`. `token mal formatado` substitui `token nao autentica` quando a conferência de "Ler o token" acusa aspas ou espaço em volta do valor. Caminho por API não gera token: é o default, e declarar o default é ruído | o elo que aplicou o contrato (`issue`, `build`, `land`) |
 | `versao ilegivel` | `FLUX_VERSION = unknown`: nenhum dos três manifests (`plugin.json`) existe, ou o primeiro que existe está ilegível ou sem o campo `version` — a linha `carimbo:` exibe `unknown` | o Passo 1a-harness |
 | `chain interrompido` | um elo do chain parou por falha, ou deixou decisão sem resposta, e os elos seguintes **não rodaram** — sai com o elo e o motivo, e acompanha o bloco de estado do chain. Usuário que escolhe a saída inócua de um gate **não** gera este token: é decisão, não interrupção | o `flux:chain` (`${FLUX_ROOT}/shared/chain.md`, "Falha no meio") |
-| `pergunta estruturada ausente` | o GATE caiu no menu numerado de `${FLUX_ROOT}/shared/hitl.md` por uma das condições que o adaptador do harness marca como geradoras do token, em "Perguntas ao usuário" de `${FLUX_ROOT}/shared/codex-compat.md` ou de `${FLUX_ROOT}/shared/opencode-compat.md`; sai sem motivo adicional. Quais casos geram ou não o token é definido só pelo adaptador: no Codex, e no OpenCode depois da comprovação do round-trip, chamada recusada, menu que não coube na ferramenta e sessão com `gate_signal:` não geram token, porque o numerado ali é o contrato, não ausência; no OpenCode antes da comprovação, toda sessão sem `gate_signal:` gera o token, inclusive menu que não caberia na tool (`${FLUX_ROOT}/shared/hitl.md`, "Fallback quando o round-trip não está comprovado") | o elo que apresenta o gate (`${FLUX_ROOT}/shared/codex-compat.md` ou `${FLUX_ROOT}/shared/opencode-compat.md`, "Perguntas ao usuário") |
+| `pergunta estruturada ausente` | a sessão não oferece pergunta estruturada ou a chamada foi recusada, então a `GateSpec` vai ao menu numerado. Ausência conhecida sai por potencial no banner inicial. No Codex fora da linha de auto-resolução, inclui o `request_user_input` aceito sem devolver escolha (cai já na primeira chamada) e o que voltou vazio três vezes seguidas para o mesmo gate. A recusa e as três respostas vazias valem para o gate em que ocorreram, não para a run, e reemitem o banner depois desse gate. O `request_user_input` aceito sem escolha mostra que a sessão não tem round-trip: daquele gate em diante nenhum gate chama a ferramenta, o token vale para o resto da run e o banner é reemitido uma vez, depois desse gate. Na linha de auto-resolução, só a ferramenta indisponível gera este token por potencial; com ela disponível, sai só `gate digitado`. Menu acima do limite da ferramenta e sessão headless não geram token: o numerado ali é o contrato, não ausência. No OpenCode, enquanto o round-trip da tool `question` não estiver comprovado, a tool não é chamada e toda sessão sem `gate_signal:` gera este token por potencial, inclusive menu que não caberia na tool; registrada a comprovação, vale a regra do Codex fora da linha de auto-resolução (`${FLUX_ROOT}/shared/hitl.md`, "Menu numerado (fallback e auto-resolução)") | o elo que apresenta o GATE; no Codex, conforme `${FLUX_ROOT}/shared/codex-compat.md`, "Perguntas ao usuário"; no OpenCode, conforme `${FLUX_ROOT}/shared/opencode-compat.md`, "Perguntas ao usuário" |
+| `gate digitado` | por potencial: o harness está na linha de auto-resolução (`${FLUX_ROOT}/shared/hitl.md`, "Auto-resolução por tempo"), a pergunta estruturada está disponível na sessão, e o elo pode apresentar GATE, que então vai ao menu numerado com resposta digitada, sem chamar a ferramenta. Declarado no banner inicial, antes de qualquer gate. Sai sem motivo adicional. Exclusividade com `pergunta estruturada ausente`, que vale só aqui: na linha de auto-resolução a ferramenta nunca é chamada, então a presença dela na sessão decide o token da run inteira (disponível, `gate digitado`; ausente, só `pergunta estruturada ausente`), e os dois nunca saem juntos. Gate reapresentado no numerado depois de renderizado pela ferramenta por engano gera `gate digitado`. Sessão headless (o bloco traz `gate_signal:`) não gera o token; vale o sinal de `${FLUX_ROOT}/shared/hitl.md`, "Execução headless" | o elo que apresenta o gate (`${FLUX_ROOT}/shared/hitl.md`, "Auto-resolução por tempo") |
 | `gate signal indisponivel` | o bloco `PREFLIGHT RESOLVIDO` da invocação traz `gate_signal: indisponivel (<motivo>)`: a CLI não tem como receber o sinal de gate pendente nesta execução; sai com o motivo que o bloco trouxe, sem reescrever. Campo ausente **não** gera token | ainda não implementado por nenhum elo: quem passar a **ler** o bloco da invocação e puder parar num gate (`${FLUX_ROOT}/shared/hitl.md`, "Execução headless") |
 | `gate signal nao gravado` | o bloco traz `gate_signal: <caminho>` e a gravação do sinal falhou (diretório ausente, sem permissão, rename recusado): sai com o motivo literal do erro, e o gate ficou pendente sem sinal. Não bloqueia o elo | ainda não implementado por nenhum elo: o mesmo que lê `gate_signal` (`${FLUX_ROOT}/shared/hitl.md`, "Execução headless") |
 | `rastro de force-push so no chat` | o elo pode publicar resolução de conflito com `--force-with-lease` (`${FLUX_ROOT}/shared/merge-conflict-gate.md`, seção 5) e roda sem board, então o relato do push sai só no resumo da rodada. Declarado no banner inicial, antes de qualquer push. `--dry` e `--no-rebase` não geram o token: não publicam resolução | o `flux:iterate` em perfil sem `VAULT_ROOT` e sem `--parent-board` |
+| `fallback generico no conflito (<causa>)` | a tentativa de resolução do `flux:iterate` usa o executor genérico por falta de orientação aplicável dos specialists; `<causa>` identifica o caso real. Depois de conhecido o resultado, reemitir o banner completo, preservando as lentes disponíveis e anexando o token a `degradacoes:` | o `flux:iterate`, em runtime, conforme `${FLUX_ROOT}/shared/merge-conflict-gate.md` |
 | `alias sem diretorio` | o pedido ao `flux:reply` não traz permalink do Slack e nomeia pessoa ou canal por nome ("com X", "no Y"), e o manifesto não declara `slack_directory` (ou o arquivo não abre, ou `version` não é a conhecida). Permalink informado **não** gera o token: não havia alias a resolver. Sai sem motivo adicional | o `flux:reply` (`${FLUX_ROOT}/shared/slack-directory.md`, "Degradação") |
 | `rastro de gate so no chat` | o `flux:reply` rodou o caminho rápido do diretório (sem board, sem Timeline) e apresentou GATE: o bloco da `GateSpec` e o resultado da escolha saem só no chat, como pede `${FLUX_ROOT}/shared/hitl.md`, "Registrar antes e depois". Sai sem motivo adicional | o `flux:reply`, no caminho rápido |
+| `status-reacao: suprimido (pr-propria)` | o `flux:reply` suprimiu o gate de status porque a mensagem do pedido é do próprio usuário e a PR não está mergeada (`${FLUX_ROOT}/shared/slack-directory.md`, "Autoria da mensagem do pedido no gate de status"). Sai sem motivo adicional | o `flux:reply`, no caminho rápido, no relatório e no banner reemitido depois do gate |
+| `leitura web ausente` | o pedido traz URL de web aberta e a leitura não pôde ser feita (sem ferramenta na sessão ou no subagente, sem subagente, falha no despacho ou leitura negada): os links viram lacuna. Pedido sem URL não gera o token | o `flux:prospect` |
 | `sem vault` | o elo grava board, mas `VAULT_ROOT` não está resolvido: o board sai só no chat (ou em `--save <dir>`). Pode levar motivo entre parênteses, ex.: `sem vault (parecer nao persiste)` | todo elo que grava board (`${FLUX_ROOT}/shared/board-template.md`, "Resolver o board") |
 | `sessao nao identificavel` | `LAUNCHER_RUN_ID` e `SESSION_ID` são `null` (Passo 1a-run): a regra de um board por sessão depende do path anunciado no chat. Sai sem motivo adicional | todo elo que grava board |
 
@@ -624,7 +632,7 @@ aqui para que nenhum elo os invente e nenhum elo com direito a eles os omita:
 
 | campo | quem emite | o que declara |
 |-------|-----------|---------------|
-| `holistico:` | todos, **menos** `flux:build`, `flux:equip`, `flux:map`, `flux:refine` e `flux:reply` | o agente da lente L1, quando o elo resolve um |
+| `holistico:` | todos, **menos** `flux:build`, `flux:equip`, `flux:map`, `flux:prospect`, `flux:refine` e `flux:reply` | o agente da lente L1, quando o elo resolve um |
 | `motor:` | `flux:build` e `flux:equip` | `{nativo <cmd> \| exec_fallback <cmd> \| autonomo \| ausente}` |
 | `destino:` | `flux:equip` e `flux:map` | `{path canonico aprovado \| nao resolvido}` |
 

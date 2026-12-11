@@ -362,6 +362,8 @@ citação estava tentando provar.
 
 Single-select, recomendada na posição 1, **condicionada ao `JULGAMENTO`**. Nunca agir sem escolha positiva (a variante `--auto` do caminho rápido é a única exceção).
 
+O renderer dos menus deste passo, nos dois caminhos e no segundo GATE de status, segue `${FLUX_ROOT}/shared/hitl.md`, "Auto-resolução por tempo". A variante `--auto` é a exceção declarada em `${FLUX_ROOT}/shared/hitl.md`, "Modo watch", não auto-resolução do harness.
+
 **Preview antes de gravar (vale para as opções 1 e 2, nos dois caminhos, e para as que herdam o fluxo de responder, como `Rascunhar resposta mesmo assim` e `Forçar rascunho de resposta`).** Antes de abrir o GATE, imprimir no
 chat o que será gravado, num bloco: o destino (`#canal` ou DM com a pessoa, e `réplica na thread de <autor>,
 <data e hora>` quando houver `THREAD_TS`) e o **texto exato**, depois de todas as varreduras. É o próprio
@@ -403,8 +405,8 @@ dela, não de subagente:
 *Antes do menu*, imprimir o **preview** definido no passo 9 (destino, réplica na thread quando houver, texto
 final e a assinatura da opção 2); ele é o snapshot da `GateSpec`, sem repetir o texto.
 
-*O menu é um GATE* (`${FLUX_ROOT}/shared/hitl.md`, `GateSpec`; `AskUserQuestion` no Claude Code, menu numerado
-no fallback), single-select, recomendada na posição 1, saída inócua por último. "Rascunho do intent `{slug}`
+*O menu é um GATE* (`${FLUX_ROOT}/shared/hitl.md`, `GateSpec`; renderer conforme `${FLUX_ROOT}/shared/hitl.md`,
+"Auto-resolução por tempo"), single-select, recomendada na posição 1, saída inócua por último. "Rascunho do intent `{slug}`
 pronto para `#{canal}`{, como réplica na thread}. O que fazer?":
 1. `💬 Salvar como rascunho no Slack (Recomendado)` — `slack_send_message_draft(channel_id, texto, thread_ts=THREAD_TS)`, com `THREAD_TS` vazio quando não há réplica. **Nunca** `slack_send_message`: "postar" aqui é salvar o rascunho no canal, e enviar é do usuário no Slack.
 2. `Salvar rascunho assinado` — igual à 1, com a assinatura da `## Assinatura do rascunho` no fim.
@@ -427,9 +429,16 @@ no banner o token `rastro de gate so no chat`.
 
 *Segundo GATE, depois de salvar*, só quando o canal tem `status_reactions` e o intent é sobre uma PR. O
 `state` da `GateSpec` traz: veredito (`approved`, `commented` ou `desconhecido`, com origem: review da
-sessão ou ausente) e a mensagem do pedido (`ts`, com origem: busca no canal pela URL da PR, a mesma do
-`in_thread_of_pr_post`, quando o intent não é de réplica em thread). Mensagem do pedido não achada: o
-mesmo GATE do contrato. "Atualizar o status da PR na mensagem do pedido?":
+sessão ou ausente); a mensagem do pedido (`ts`, com origem: busca no canal pela URL da PR, a mesma do
+`in_thread_of_pr_post`, quando o intent não é de réplica em thread); e o estado da PR (`state` e
+`mergedAt`, com origem: `gh pr view <url> --json state,mergedAt`, como o `flux:iterate`). `gh`
+indisponível ou comando falho: `AskUserQuestion` "A PR já foi mergeada?", sem opção recomendada, e a
+resposta entra como estado da PR. Mensagem do pedido não achada: o mesmo GATE do contrato. Antes de
+montar o gate, aplicar a autoria da mensagem do pedido (`${FLUX_ROOT}/shared/slack-directory.md`,
+"Autoria da mensagem do pedido no gate de status"), que define cada caso. Quando suprime o gate, o
+relatório declara `status-reacao: suprimido (pr-propria)`. Gate reduzido a `merged` tem só
+`Adicionar :{emoji}: (merged) (Recomendado)` e `Não reagir`, a forma de "Com veredito conhecido" sem
+`Escolher outro status`. "Atualizar o status da PR na mensagem do pedido?":
 
 *Com veredito conhecido* (o status vem da review da sessão: `approved` para aprovar, `commented` para comentários):
 1. `Adicionar :{emoji}: ({status}) (Recomendado)` — `slack_get_reactions` antes; se a reação já está lá, não adiciona e diz isso; senão `slack_add_reaction`.

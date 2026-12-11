@@ -237,8 +237,8 @@ desse processo não acha `CLAUDE_PLUGIN_ROOT` nem os candidatos anteriores, ela 
 pelo manifesto do OpenCode e o elo roda os contratos do checkout que o OpenCode instalou, não os do
 plugin do Claude Code. A CLI não bloqueia essa leitura por `CLAUDECODE`, porque o Passo 1a-harness
 faz `OPENCODE_SESSION_ID` vencer esse marcador (ele pode ter sido herdado do terminal que abriu o
-OpenCode); ela só deixa de ler o manifesto com `CODEX_THREAD_ID` presente, o único conflito que o
-Passo 1a-harness trata como não verificável. O remédio, quando importa, é exportar `FLUX_HOME` para a
+OpenCode); ela só deixa de ler o manifesto com `CODEX_THREAD_ID` presente, o marcador que o
+Passo 1a-harness põe na frente de todos os do OpenCode. O remédio, quando importa, é exportar `FLUX_HOME` para a
 raiz certa. É limitação conhecida, da mesma classe da regra do `CODEX_THREAD_ID` no Passo 1a do
 preflight, e não bug. Claude Code, Cursor e Codex continuam
 usando seus próprios adaptadores, com `${FLUX_ROOT}` e `${FLUX_CMD}` preservados.
