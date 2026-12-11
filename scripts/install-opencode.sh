@@ -66,12 +66,15 @@ def parse_frontmatter(path):
     body = '\n'.join(lines[close + 1:]).lstrip('\n')
     fields = {}
     nested_ok = False
+    opened = False
+    levels = []
     for number, line in enumerate(head, start=2):
         if not line.strip() or line.lstrip().startswith('#'):
             continue
         if line[0] in ' \t':
             if not nested_ok:
                 raise Refused(f'{path}:{number}: linha indentada fora de um bloco aninhado; o parser só entende escalar em uma linha')
+            opened = nested_line(f'{path}:{number}', line, levels, opened)
             continue
         match = KEY_LINE.match(line)
         if not match:
@@ -81,11 +84,56 @@ def parse_frontmatter(path):
             raise Refused(f'{path}:{number}: chave {key} repetida')
         if BLOCK_SCALAR.match(value):
             raise Refused(f'{path}:{number}: {key} em bloco > ou | não é suportado; use escalar entre aspas numa linha')
-        if value[:1] not in ('"', "'"):
-            unquoted_colon(f'{path}:{number}: {key}', value)
+        if value != '':
+            top_value(f'{path}:{number}: {key}', value)
         fields[key] = (number, value)
         nested_ok = value == ''
+        opened = nested_ok
+        levels = []
     return fields, body
+
+
+def nested_line(where, line, levels, opened):
+    content = line.lstrip(' \t')
+    indent = line[:len(line) - len(content)]
+    if '\t' in indent:
+        raise Refused(f'{where}: tab na indentação de bloco aninhado; use espaços')
+    depth = len(indent)
+    if opened:
+        compact = bool(levels) and depth == levels[-1] and (content == '-' or content.startswith('- '))
+        if levels and depth <= levels[-1] and not compact:
+            raise Refused(f'{where}: bloco aninhado aberto sem indentação maior que a do nível de cima')
+        if not compact:
+            levels.append(depth)
+    elif depth in levels:
+        del levels[levels.index(depth) + 1:]
+    else:
+        raise Refused(f'{where}: indentação que não casa com nenhum nível aberto do bloco aninhado')
+    if content == '-':
+        return False
+    if content.startswith('- '):
+        content = content[2:].lstrip(' ')
+    match = KEY_LINE.match(content)
+    if match:
+        value = match.group(2) or ''
+        if value == '':
+            return True
+        top_value(f'{where}: {match.group(1)}', value)
+        return False
+    scalar_value(f'{where}: item', content)
+    return False
+
+
+def top_value(where, raw):
+    if raw.startswith('['):
+        if not raw.endswith(']'):
+            raise Refused(f'{where} lista entre colchetes sem fechamento na mesma linha')
+        inner = raw[1:-1].strip()
+        if inner:
+            for item in inner.split(','):
+                scalar_value(where, item.strip())
+        return
+    scalar_value(where, raw)
 
 
 def unquoted_colon(where, raw):
@@ -233,6 +281,11 @@ try:
         skill_id = 'flux-' + verb
         skill_md = os.path.join(src, 'skills', verb, 'SKILL.md')
         fields, _ = parse_frontmatter(skill_md)
+        skill_name = scalar(skill_md, fields, 'name')
+        if skill_name != verb:
+            raise Refused(f'{skill_md}: name {skill_name!r} precisa existir e ser igual ao diretório do verbo ({verb!r})')
+        if not flag(skill_md, fields, 'user-invocable'):
+            raise Refused(f'{skill_md}: user-invocable precisa ser true para o verbo virar command')
         description = scalar(skill_md, fields, 'description') or f'flux {verb}'
         link_rel = 'skills/' + skill_id
         command_rel = f'commands/flux/{verb}.md'
