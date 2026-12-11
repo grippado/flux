@@ -179,8 +179,10 @@ não tem `ScheduleWakeup` nem `SendMessage`. O que degrada, por verbo:
   o watch é o default, antes de o verbo concluir que não há watch aqui. Sem `SendMessage`, não há
   como mandar o delta ao keeper: vale o "Fallback declarado" do board-keeper em
   [`fanout-discipline.md`](fanout-discipline.md), "Guardrails". A main escreve o board direto e
-  avisa no chat que o keeper não está disponível. O Codex não tem token de `degradacoes:` para essa
-  perda, e este adaptador também não cria um: o aviso no chat é o registro.
+  avisa no chat que o keeper não está disponível. Como o keeper nasce antes de o verbo concluir que
+  não há watch, a perda é conhecida por potencial: o elo a declara em `degradacoes:` do banner com
+  texto livre, no mesmo estilo do watch do `reply` abaixo:
+  `board-keeper indisponivel (sem SendMessage; main escreve o board)`. Não há token canônico novo.
 - **`reply`**: o modo watch reagenda o próximo tick por `ScheduleWakeup` reinvocando
   `${FLUX_CMD}reply`, e aqui não há nenhum dos dois. O verbo roda a passada, e a próxima é uma
   invocação manual. O [`codex-compat.md`](codex-compat.md) não dá a essa ausência um tratamento
