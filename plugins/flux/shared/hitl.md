@@ -151,13 +151,19 @@ fato. Por isso a defesa é não fazer a chamada:
 - **Harness sem auto-resolução constatada:** a ordem de sempre vale, e a opção em foco só é escolhida
   por gesto explícito. Constatada auto-resolução num harness, ele passa para a primeira linha, com a
   evidência registrada na tabela abaixo.
+- **Harness com round-trip não comprovado:** a pergunta estruturada **não é chamada**, nem para
+  medir, e todo gate vai ao menu numerado da seção seguinte. O token do banner segue a cláusula
+  daquele harness no Passo 5 do `${FLUX_ROOT}/shared/preflight.md` (linha de `pergunta estruturada
+  ausente`) e nunca é `gate digitado`, porque a ferramenta não foi descartada por tempo: ela não
+  está disponível como contrato. Registrada a comprovação do round-trip, com a medição de
+  auto-resolução, o harness passa para uma das duas linhas acima, e a tabela registra qual.
 
 | harness | linha | evidência |
 |---|---|---|
 | Codex (`HARNESS = codex`) | com auto-resolução | observada em 2026-11-25 (`${FLUX_ROOT}/shared/codex-compat.md`, "Auto-resolução no Codex (incidente de 2026-11-25)") |
 | qualquer sessão que exponha `request_user_input`, inclusive `HARNESS = unknown` | onde ela não pode ser descartada | é a mesma ferramenta do caso acima |
 | Claude Code e Cursor (`AskUserQuestion`) | sem auto-resolução constatada | nenhuma medição registrada até 2026-11-26; o `AskUserQuestion` espera a pessoa confirmar |
-| OpenCode (`question`) | não verificada | o round-trip da tool `question` não está comprovado, então ela não é chamada e todo gate vai ao menu numerado (`${FLUX_ROOT}/shared/opencode-compat.md`, "Perguntas ao usuário"); se a tool resolve sozinha por tempo não foi medido, e a linha precisa ser decidida junto com a comprovação |
+| OpenCode (`question`) | round-trip não comprovado | a tool `question` foi lida no código, não exercitada numa sessão real (`${FLUX_ROOT}/shared/opencode-compat.md`, "Perguntas ao usuário"); se ela resolve sozinha por tempo não foi medido, e a linha muda junto com o registro da comprovação |
 
 Resultado, em qualquer harness: nenhuma opção é escolhida sem gesto humano, nem pelo foco nem pelo
 tempo.

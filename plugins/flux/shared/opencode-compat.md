@@ -118,18 +118,16 @@ opção: tratá-la como mensagem do usuário e reapresentar o gate, sem agir.
 exercitado numa sessão real, e [`hitl.md`](hitl.md) só admite a pergunta estruturada com round-trip
 comprovado. Até que a comprovação seja registrada nesta seção, com data, versão do OpenCode e o que
 se observou (como faz "Perguntas ao usuário" do [`codex-compat.md`](codex-compat.md)), o OpenCode
-**não usa a tool `question`**, e o estado é este, para todo GATE:
+**não usa a tool `question`**: é o estado "round-trip não comprovado" de [`hitl.md`](hitl.md),
+"Auto-resolução por tempo". Para todo GATE:
 
 - **Sessão sem `gate_signal:` no bloco de preflight** (o caso de toda sessão OpenCode hoje): fallback
-  numerado de [`hitl.md`](hitl.md), e o elo declara `pergunta estruturada ausente` em `degradacoes:`
-  ([`preflight.md`](preflight.md), Passo 5), porque o mecanismo estruturado não está disponível como
-  contrato. Vale também para um menu que não caberia na tool: ela nem é tentada, e o motivo do
-  numerado é a ausência, não o tamanho do menu. Vale ainda para `opencode run`: a CLI só entrega
-  `gate_signal:` quando ela mesma lança o harness, e ela não lança o OpenCode, então a sessão não
-  tem como se reconhecer headless e segue este caso.
+  numerado de [`hitl.md`](hitl.md). Vale também para um menu que não caberia na tool: ela nem é
+  tentada. Vale ainda para `opencode run`: a CLI só entrega `gate_signal:` quando ela mesma lança o
+  harness, e ela não lança o OpenCode, então a sessão não tem como se reconhecer headless e segue
+  este caso.
 - **Sessão com `gate_signal:` no bloco de preflight** (headless reconhecido, hoje inalcançável no
-  OpenCode): vale o sinal `flux-gate/1` de [`hitl.md`](hitl.md), "Execução headless", sem o token,
-  como manda a linha de `pergunta estruturada ausente` no Passo 5 do [`preflight.md`](preflight.md).
+  OpenCode): vale o sinal `flux-gate/1` de [`hitl.md`](hitl.md), "Execução headless".
 
 Registrada a comprovação, a tool passa a valer com o mapeamento acima e as condições abaixo, e cai no
 fallback numerado de [`hitl.md`](hitl.md), com as opções e descrições completas e espera de escolha
@@ -143,9 +141,9 @@ explícita no chat, quando qualquer destas condições valer:
 - a sessão é headless (o bloco de preflight traz `gate_signal:`): vale o sinal `flux-gate/1` de
   [`hitl.md`](hitl.md), "Execução headless".
 
-O registro da comprovação também mede se a tool `question` se resolve sozinha por tempo. A linha do
-OpenCode na tabela de [`hitl.md`](hitl.md), "Auto-resolução por tempo", é decidida junto com esse
-registro, e até lá fica como está.
+O registro da comprovação também mede se a tool `question` se resolve sozinha por tempo; a linha
+que o OpenCode passa a ocupar é registrada na tabela de [`hitl.md`](hitl.md), "Auto-resolução por
+tempo".
 
 O token de cada queda, antes e depois da comprovação, vive só no [`preflight.md`](preflight.md),
 Passo 5.
