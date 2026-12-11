@@ -261,11 +261,10 @@ todos os tips antes de reescrever o primeiro. Fora isso, rejeição e retenção
 
 ## 7. Quem executa e o contrato de retorno
 
-**Um subagente executor para a pilha inteira**, nunca a main e nunca um por PR
-(`${FLUX_ROOT}/shared/fanout-discipline.md`). Ele é o único escritor de todas as worktrees da pilha
-naquela rodada; por isso, no tick em que a propagação roda, nenhum iterate é despachado para PRs
-daquela pilha. Com isso, a regra do land "mesmo repo em série, uma por tick" continua valendo: a
-propagação é **uma** unidade daquele repo naquele tick.
+A unidade de fan-out para a propagação segue a definição canônica da tabela "Unidade de fan-out
+por elo" em `${FLUX_ROOT}/shared/fanout-discipline.md`. Enquanto o executor da pilha escreve nas
+worktrees dela, nenhum `iterate` deve rodar em paralelo contra essas PRs. Isso mantém a regra do land
+de operar em série no mesmo repo, uma vez por tick.
 
 Retorno (< 40 linhas, sem diff colado):
 
