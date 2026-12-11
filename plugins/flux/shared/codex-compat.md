@@ -17,6 +17,10 @@ plugin por caminho relativo ao marketplace e **não documenta uma variável de r
 
 Não copiar nem duplicar os contratos compartilhados.
 
+O manifesto de contexto não ganha diretório próprio no Codex: o `flux-context.json` vai em `.claude/`
+ou `.cursor/`, e a subida segue a seção "O manifesto" de [`flux-context.md`](flux-context.md). Não
+existe `.codex/flux-context.json`.
+
 **Consequência para kits, e ela é do caso ordinário.** O degrau 3 do `KIT_ROOTS` (irmãos de
 `${FLUX_ROOT}`, Passo 1d do [`preflight.md`](preflight.md)) só vale quando a raiz veio dos candidatos
 1 a 3, porque são os únicos em que o harness declarou ter instalado o plugin. Resolvendo pelo
@@ -44,38 +48,62 @@ No Codex, a pergunta estruturada é a ferramenta nativa `request_user_input`. El
 feature `default_mode_request_user_input` está ligada (`under development` e desligada por padrão no
 Codex; ligar é configuração da máquina, não do flux).
 
-Quando `request_user_input` estiver disponível na sessão, a main a usa para todo GATE, com uma
-question single-select por gate, e espera a escolha retornar à mesma sessão antes de agir. O gate
-continua na main: não delegar a um subagente. O round-trip está comprovado para o Codex 0.161.0 ou
-superior com a feature ligada; uma resposta com escolha na própria sessão é a confirmação de que ele
-funciona ali, e não se exige prova adicional antes da primeira chamada.
+**Enquanto o Codex estiver na linha de auto-resolução**, todo gate segue `hitl.md`, "Auto-resolução
+por tempo", pela evidência de "Auto-resolução no Codex (incidente de 2026-11-25)", abaixo. O gate
+continua na main: não delegar a um subagente. O uso da ferramenta descrito abaixo (round-trip,
+respostas vazias e as quedas que dependem de chamá-la) só volta a valer quando uma medição registrada
+na tabela de `hitl.md`, "Auto-resolução por tempo", tirar o Codex dessa linha: aí a main renderiza a
+`GateSpec` validada de `hitl.md`, com uma question single-select por gate, e espera a escolha
+retornar à mesma sessão antes de agir.
+
+Rótulos, descrições, ordem, recomendação e saída inócua vêm literalmente da spec. O Codex pode
+acrescentar uma opção automática de campo livre, mas ela não é opção do Flux e não é registrada como
+tal no artefato ou board.
 
 Round-trip comprovado em 2026-10-08, no Codex 0.161.0 com
 `-c features.default_mode_request_user_input=true`: a ferramenta desenhou o menu com seta e descrição
 por opção, e a escolha voltou à mesma sessão ("Questions 1/1 answered"). Esta comprovação vale para
-essa versão com a feature ligada e se estende a versões posteriores até um caso em contrário. Não foi apurado o comportamento em `codex exec` headless nem com menus de 5 ou mais opções.
+essa versão com a feature ligada. A extensão a versões posteriores caiu com o caso em contrário
+registrado em "Auto-resolução no Codex (incidente de 2026-11-25)". Não foi apurado o comportamento em `codex exec` headless nem com menus de 5 ou mais opções.
 
 Cai no fallback numerado de [`hitl.md`](hitl.md), com as opções e descrições completas e espera de
 escolha explícita no chat, quando qualquer destas condições valer:
 
+- o harness está na linha de auto-resolução (`hitl.md`, "Auto-resolução por tempo"), mesmo com a
+  ferramenta disponível: vale para todo gate;
 - a ferramenta não está disponível na sessão (feature desligada ou versão anterior à 0.161.0);
 - a chamada é aceita sem devolver escolha nenhuma (por exemplo, `{"accepted":true}` da variante
-  assíncrona): isso não comprova round-trip, e o gate cai no numerado na hora;
+  assíncrona): isso não comprova round-trip, e o gate cai no numerado na hora, assim como os gates
+  seguintes da sessão;
 - a pergunta estruturada voltou vazia (`{"answers":{}}`) três vezes seguidas para o mesmo gate;
-- o menu do gate não cabe na ferramenta ou a chamada é recusada: nunca truncar opção em silêncio;
+- o menu do gate não cabe na ferramenta ou a chamada é recusada (`hitl.md`, "Menu numerado
+  (fallback e auto-resolução)");
 - a sessão é headless (o bloco de preflight traz `gate_signal:`): vale o sinal `flux-gate/1` de
   `hitl.md`, "Execução headless".
 
-**Resposta vazia não é recusa.** A chamada espera a pessoa por um limite fixo (cerca de 120 segundos
-no Codex 0.161.0, sem chave de configuração conhecida; acompanhamento em
+**Resposta vazia não é recusa.** No Codex 0.161.0 com a feature ligada, a chamada espera a pessoa por
+um limite fixo (cerca de 120 segundos, sem chave de configuração conhecida; com auto-resolução, ver
+"Auto-resolução no Codex (incidente de 2026-11-25)"; acompanhamento em
 [openai/codex#37472](https://github.com/openai/codex/issues/37472)) e devolve `{"answers":{}}` quando ele expira. Isso
 só diz que a pessoa ainda não respondeu: repetir a mesma pergunta estruturada, sem alterar texto nem
 opções, até três vezes, e só então cair no numerado. Nenhuma ação acontece sem escolha explícita, em
 nenhuma das tentativas.
 
-Quando cair no numerado porque a pergunta estruturada está ausente, foi aceita sem escolha ou voltou
-vazia nas três tentativas, declarar `pergunta estruturada ausente` em `degradacoes:`
-(`${FLUX_ROOT}/shared/preflight.md`, Passo 5).
+O token de cada queda, e a exclusividade entre `pergunta estruturada ausente` e `gate digitado`,
+vivem só no `${FLUX_ROOT}/shared/preflight.md`, Passo 5.
+
+#### Auto-resolução no Codex (incidente de 2026-11-25)
+
+Em 2026-11-25, um gate de escrita renderizado por `request_user_input` apareceu com o rodapé
+`auto-resolves in 30s` e o cursor sobre a opção 1. A run foi encerrada à mão antes do prazo, e nada
+foi postado. A versão do Codex e a configuração que liga esse prazo não foram apuradas, e o que a
+pergunta devolve ao expirar também não. O contrato trata o pior caso como o real: ao expirar, o Codex
+devolve a opção em foco como se fosse a escolha da pessoa, e a resposta não carrega marca que a
+distinga de um gesto humano.
+
+Por isso **o Codex é harness com auto-resolução** até que uma medição registrada na tabela de
+`hitl.md`, "Auto-resolução por tempo", mostre o contrário. A skill não enxerga o rodapé nem o prazo,
+então não tenta detectá-lo. Todo gate segue `${FLUX_ROOT}/shared/hitl.md`, "Auto-resolução por tempo".
 
 ### Adaptador de instruções de agente
 
@@ -120,6 +148,13 @@ declarar cada ausência como degradação: `reply` fica em modo rascunho sem Sla
 não persistem sem vault; `issue` não cria no Linear sem integração; e sem specialists só a lente
 holística é usada. Nenhuma dessas ausências autoriza inventar dados, endpoints ou agentes.
 
+**Identidade da sessão no board.** O Codex não expõe id de sessão que o flux possa gravar (o valor
+de `CODEX_THREAD_ID` é proibido, Passo 1a-harness do preflight). Sem o `FLUX_SESSION_ID` (que a CLI do
+flux exporta ao lançar a sessão) e sem um lançador declarado no manifesto (`launcher_run_env`),
+`LAUNCHER_RUN_ID` e `SESSION_ID` ficam `null`, o banner declara
+`sessao nao identificavel`, e a regra de um board por sessão depende do path que a sessão anunciou
+no chat (`board-template.md`, "Resolver o board", passo 1).
+
 ### Alcance da L3 e índice de agents
 
 O degrau 0 da escada de alcance ([`review-agents.md`](review-agents.md), 1b-bis) depende de
@@ -159,6 +194,11 @@ diferença é o que importa aqui:
   (que nomeiam só verbos) funcionam; a **fase de execução aborta no preflight**, com a mensagem padrão
   nomeando `FLUX_CMD`, como o `land`. Nunca executa o pipeline de um elo inline. No Codex o único
   chain executável da v1, `review>iterate`, portanto não roda: o usuário invoca os verbos à mão.
+
+**`flux:build`, `flux:review` e `flux:iterate`** também despacham o `reply`, mas só como oferta de aviso no
+canal de PR (pedir review, avisar o desfecho, avisar revisores). Sem `FLUX_CMD`, a oferta some em silêncio e o
+verbo roda inteiro: perda parcial, sem token de degradação por design, e a ausência vale também para as
+lacunas do `reply --auto` (`draft-pendente`, `sem-rascunho`), que saem só no relatório do tick.
 
 Os demais funcionam normalmente. **Exceção parcial: o `flux:refine`.** Sem `FLUX_CMD`, o verbo inteiro
 continua funcionando (T0/T1, PRD, TRD, plano, Caminho grill); só o encadeamento fatia-por-fatia do
