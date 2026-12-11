@@ -273,6 +273,21 @@ conhecido não há opção recomendada. A mensagem do pedido é achada pela mesm
 `in_thread_of_pr_post`, mesmo quando o intent não é de réplica em thread. A ferramenta só **adiciona**:
 a reação de status anterior fica, e retirá-la é do usuário, o que deve ser dito na oferta.
 
+**Autoria da mensagem do pedido no gate de status.** Antes de abrir o gate, comparar o autor da mensagem
+do pedido com o usuário autenticado no MCP de Slack, a mesma checagem do `own_post_only`. `approved` e
+`reviewing` são reações de quem revisa a PR de outra pessoa, então não se oferecem na mensagem do próprio
+usuário:
+
+| autor da mensagem do pedido | PR não mergeada | PR mergeada |
+|---|---|---|
+| o próprio usuário | sem gate de status | gate com uma única opção de status, `merged` |
+| outra pessoa | gate com os quatro status, como acima | gate com os quatro status, como acima |
+| id do usuário indisponível, ou autor sem `user_id` (bot ou app) | `AskUserQuestion`, sem opção recomendada | `AskUserQuestion`, sem opção recomendada |
+
+Com a mensagem do próprio usuário, o aviso aos revisores de que os pontos foram endereçados continua
+sendo o passo 9a do `flux:iterate`, sem mudança. Gate suprimido por ser PR própria **não é omitido em
+silêncio**: o relatório do elo declara `status-reacao: suprimido (pr-propria)`.
+
 Intent que não casa não é erro: segue o pipeline normal, só com o `PURPOSE_CANAL` como contexto.
 
 ## Efeitos no resto do pipeline

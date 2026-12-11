@@ -431,7 +431,11 @@ no banner o token `rastro de gate so no chat`.
 `state` da `GateSpec` traz: veredito (`approved`, `commented` ou `desconhecido`, com origem: review da
 sessão ou ausente) e a mensagem do pedido (`ts`, com origem: busca no canal pela URL da PR, a mesma do
 `in_thread_of_pr_post`, quando o intent não é de réplica em thread). Mensagem do pedido não achada: o
-mesmo GATE do contrato. "Atualizar o status da PR na mensagem do pedido?":
+mesmo GATE do contrato. Antes de montar o gate, aplicar a autoria da mensagem do pedido
+(`${FLUX_ROOT}/shared/slack-directory.md`, "Status por reação"): mensagem do próprio usuário e PR não
+mergeada, sem gate e com `status-reacao: suprimido (pr-propria)` no relatório; do próprio usuário e PR
+mergeada, o gate oferece só `merged`; de outra pessoa, o que segue abaixo; id do usuário indisponível
+ou autor sem `user_id`, `AskUserQuestion` sem opção recomendada. "Atualizar o status da PR na mensagem do pedido?":
 
 *Com veredito conhecido* (o status vem da review da sessão: `approved` para aprovar, `commented` para comentários):
 1. `Adicionar :{emoji}: ({status}) (Recomendado)` — `slack_get_reactions` antes; se a reação já está lá, não adiciona e diz isso; senão `slack_add_reaction`.
