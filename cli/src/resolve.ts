@@ -14,6 +14,8 @@ export interface FluxManifest {
   linear_org?: string;
   no_emdash?: boolean;
   repos?: string[];
+  alias_prefix?: string;
+  alias_cwd?: string;
   preferred_harness?: string;
   [key: string]: unknown;
 }
@@ -42,7 +44,8 @@ export interface ManifestRecord {
   manifest: FluxManifest;
 }
 
-function expandHome(p: string): string {
+export function expandHome(p: string): string {
+  if (p === "~") return homedir();
   if (p.startsWith("~/")) return join(homedir(), p.slice(2));
   return p;
 }
@@ -151,10 +154,10 @@ function findCodexPluginMarker(): string | null {
   return null;
 }
 
-function scanForManifests(searchRoots: string[]): ManifestRecord[] {
+export function scanForManifests(searchRoots: string[]): ManifestRecord[] {
   const results: ManifestRecord[] = [];
   const seen = new Set<string>();
-  const SKIP_ANY_DEPTH = new Set([".git", "node_modules", ".cache", ".npm", ".yarn"]);
+  const SKIP_ANY_DEPTH = new Set([".git", "node_modules", ".cache", ".npm", ".yarn", ".worktrees"]);
   const SKIP_AT_ROOT = new Set([
     "Library", "Applications", "Pictures", "Movies", "Music", ".Trash", "go", ".local",
   ]);
@@ -248,11 +251,27 @@ function resolveAnchor(targetArg: string | null, cwd: string, repo: string | nul
   return cwd;
 }
 
+function manifestFromEnv(warnings: string[] | null): { path: string; dir: string } | null {
+  const envPath = process.env["FLUX_MANIFEST"];
+  if (!envPath) return null;
+  const path = resolvePath(expandHome(envPath));
+  try {
+    const raw = JSON.parse(readFileSync(path, "utf-8"));
+    if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+      return { path, dir: dirname(dirname(path)) };
+    }
+    warnings?.push(`FLUX_MANIFEST=${path} não é um objeto JSON: ignorado, procurando a partir do cwd`);
+  } catch (e) {
+    warnings?.push(`FLUX_MANIFEST=${path} inválido ou inexistente (${(e as Error).message}): ignorado, procurando a partir do cwd`);
+  }
+  return null;
+}
+
 function resolveManifestFromCandidates(
   anchor: string,
   warnings: string[]
 ): { manifest: FluxManifest | null; path: string | null; dir: string | null } {
-  const found = findManifestUpward(anchor);
+  const found = manifestFromEnv(warnings) ?? findManifestUpward(anchor);
   if (!found) return { manifest: null, path: null, dir: null };
 
   let raw: unknown;
@@ -361,7 +380,7 @@ export async function resolveContext(opts: {
   if (unresolvedSlug) {
     const slug = unresolvedSlug;
 
-    const nearbyManifest = findManifestUpward(cwd);
+    const nearbyManifest = manifestFromEnv(null) ?? findManifestUpward(cwd);
     if (nearbyManifest) {
       try {
         const raw = JSON.parse(readFileSync(nearbyManifest.path, "utf-8")) as FluxManifest;
