@@ -51,15 +51,28 @@ idêntico ao que o instalador produziria fica como está e passa a constar do ma
 resto fica como de terceiro, com aviso, inclusive restos de uma instalação anterior. O aviso diz o
 remédio: se esses arquivos vieram do flux, apagá-los e rodar o instalador de novo.
 
-Antes de tocar no destino, o instalador lê e valida todos os frontmatters da fonte e o manifesto, e
-recusa com erro, sem alterar nada, a forma que não entende: valor em bloco `>` ou `|`, escape
-inválido entre aspas duplas, comentário inline num valor, valor sem aspas com dois-pontos seguido de
-espaço (que o YAML não carregaria como o texto esperado), caractere que não é UTF-8 válido (como um
-surrogate `\ud800` isolado) e `readonly` que não seja `true` ou `false`. A validação de escalar vale
-para todo valor, inclusive de chave que o instalador não lê e de item de bloco aninhado (como os de
-`requires:`); lista entre colchetes só passa fechada na mesma linha, e bloco aninhado recusa tab e
-indentação que não casa com nível aberto. Cada `SKILL.md` precisa de `name` igual ao diretório do
-verbo e de `user-invocable: true`.
+Antes de tocar no destino, o instalador lê os frontmatters da fonte e o manifesto, e recusa com
+erro, sem alterar nada, o que não passa por um parser de um subconjunto do YAML. O que ele valida:
+arquivo em UTF-8; estrutura de bloco aninhado (como `requires:`) com o tipo de cada nível, então
+item `- ` em nível de mapa, chave ou escalar solto em nível de lista e indentação que não casa com
+nível aberto são recusados; cada escalar, inclusive de chave que o instalador não lê, com aspas bem
+fechadas, escape válido e sem caractere que não seja UTF-8 válido (como um surrogate `\ud800`
+isolado); `name`, `description`, `user-invocable` e `readonly` como o instalador os usa. Aceita
+chave aninhada vazia seguida de irmã, `-` sozinho com o conteúdo do item na linha de baixo, lista
+na mesma coluna da chave dona (inclusive `requires:` seguida de `- x` na coluna 0) e escalar na
+linha seguinte à chave. `chave: # comentário` vale como chave vazia, e abre bloco aninhado quando a
+linha seguinte é mais indentada, como no YAML.
+
+Recusa de propósito, mesmo quando o YAML carregaria: comentário inline num valor (inclusive depois
+de lista entre colchetes); valor sem aspas com dois-pontos seguido de espaço; valor em bloco `>` ou
+`|`, escalar que continua em outra linha e lista entre colchetes que não fecha na mesma linha ou que
+se aninha; tab fora de aspas; colchete, chave ou vírgula soltos no começo de um valor; e YAML válido
+raro: mapa entre chaves, âncora, tag, chave complexa `?`, valor sem aspas que começa com `-` ou `?`,
+lista entre colchetes com item vazio, com vírgula final ou com item entre aspas que contém vírgula
+ou colchete, escape que só o YAML tem (`\x41`, `\e`) e tab literal entre aspas duplas, chave entre
+aspas ou com espaço, `user-invocable` ou `readonly` fora de `true` e `false`, e `name` ou
+`description` nulos. Cada `SKILL.md` precisa de `name` igual ao diretório do verbo e de
+`user-invocable: true`.
 Cada arquivo é gerado num diretório temporário dentro do destino e trocado no lugar por rename, e o
 manifesto é o último a ser gravado.
 

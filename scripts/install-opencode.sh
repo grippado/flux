@@ -53,8 +53,11 @@ class Refused(Exception):
 
 
 def parse_frontmatter(path):
-    with open(path, encoding='utf-8') as handle:
-        text = handle.read()
+    try:
+        with open(path, encoding='utf-8') as handle:
+            text = handle.read()
+    except UnicodeDecodeError as exc:
+        raise Refused(f'{path}: arquivo que não é UTF-8 válido ({exc.reason}, byte {exc.start})')
     lines = text.split('\n')
     if not lines or lines[0] != '---':
         raise Refused(f'{path}: não começa com frontmatter (---)')
@@ -65,74 +68,89 @@ def parse_frontmatter(path):
     head = lines[1:close]
     body = '\n'.join(lines[close + 1:]).lstrip('\n')
     fields = {}
-    nested_ok = False
-    opened = False
-    levels = []
+    stack = [(0, 'map', False)]
+    pending = None
     for number, line in enumerate(head, start=2):
-        if not line.strip() or line.lstrip().startswith('#'):
+        if not line.strip():
             continue
-        if line[0] in ' \t':
-            if not nested_ok:
-                raise Refused(f'{path}:{number}: linha indentada fora de um bloco aninhado; o parser só entende escalar em uma linha')
-            opened = nested_line(f'{path}:{number}', line, levels, opened)
+        indent = line[:len(line) - len(line.lstrip(' \t'))]
+        if '\t' in indent:
+            raise Refused(f'{path}:{number}: tab na indentação de bloco aninhado; use espaços')
+        if line.lstrip().startswith('#'):
             continue
-        match = KEY_LINE.match(line)
-        if not match:
-            raise Refused(f'{path}:{number}: linha de frontmatter que o parser não entende: {line!r}')
-        key, value = match.group(1), match.group(2) or ''
-        if value.startswith('#'):
-            value = ''
-        if key in fields:
-            raise Refused(f'{path}:{number}: chave {key} repetida')
-        if BLOCK_SCALAR.match(value):
-            raise Refused(f'{path}:{number}: {key} em bloco > ou | não é suportado; use escalar entre aspas numa linha')
-        if value != '':
-            top_value(f'{path}:{number}: {key}', value)
-        fields[key] = (number, value)
-        nested_ok = value == ''
-        opened = nested_ok
-        levels = []
+        content = line.lstrip(' \t').rstrip(' ')
+        if content.endswith('\t'):
+            raise Refused(f'{path}:{number}: tab no fim da linha; use espaços')
+        pending = block_line(f'{path}:{number}', number, len(indent), content, stack, pending, fields)
     return fields, body
 
 
-def nested_line(where, line, levels, opened):
-    content = line.lstrip(' \t')
-    indent = line[:len(line) - len(content)]
-    if '\t' in indent:
-        raise Refused(f'{where}: tab na indentação de bloco aninhado; use espaços')
-    depth = len(indent)
-    if opened:
-        compact = bool(levels) and depth == levels[-1] and (content == '-' or content.startswith('- '))
-        if levels and depth <= levels[-1] and not compact:
-            raise Refused(f'{where}: bloco aninhado aberto sem indentação maior que a do nível de cima')
-        if not compact:
-            levels.append(depth)
-    elif depth in levels:
-        del levels[levels.index(depth) + 1:]
-    else:
+def is_item(content):
+    return content == '-' or content.startswith('- ')
+
+
+def block_line(where, number, depth, content, stack, pending, fields):
+    item = is_item(content)
+    if pending is not None:
+        owner, column = pending
+        if depth > column and not item and not KEY_LINE.match(content):
+            top_value(f'{where}: valor', content)
+            return None
+        if depth > column or (owner == 'key' and depth == column and item):
+            stack.append((depth, 'seq' if item else 'map', depth == column))
+            return node_line(where, number, depth, content, stack, fields)
+    while stack[-1][0] > depth or (stack[-1][2] and stack[-1][0] == depth and not item):
+        stack.pop()
+    if stack[-1][0] != depth:
+        if len(stack) == 1:
+            raise Refused(f'{where}: linha indentada fora de um bloco aninhado; o parser só entende escalar em uma linha')
         raise Refused(f'{where}: indentação que não casa com nenhum nível aberto do bloco aninhado')
-    if content == '-':
-        return False
-    item = content.startswith('- ')
-    if item:
-        rest = content[2:].lstrip(' ')
-        item_depth = depth + len(content) - len(rest)
+    if stack[-1][1] == 'seq' and not item:
+        raise Refused(f'{where}: chave ou escalar no nível de uma lista; esperava um item "- "')
+    if stack[-1][1] == 'map' and item:
+        raise Refused(f'{where}: item "- " no nível de um mapa; esperava chave: valor')
+    return node_line(where, number, depth, content, stack, fields)
+
+
+def node_line(where, number, depth, content, stack, fields):
+    column = depth
+    while is_item(content):
+        rest = content[1:].lstrip(' ')
+        if rest == '' or rest.startswith('#'):
+            return ('dash', column)
+        column += len(content) - len(rest)
         content = rest
+        if is_item(content):
+            stack.append((column, 'seq', False))
+        elif KEY_LINE.match(content):
+            stack.append((column, 'map', False))
     match = KEY_LINE.match(content)
-    if match:
-        if item:
-            levels.append(item_depth)
-        value = match.group(2) or ''
-        if value == '' or value.startswith('#'):
-            return True
-        top_value(f'{where}: {match.group(1)}', value)
-        return False
-    scalar_value(f'{where}: item', content)
-    return False
+    if not match:
+        if column == depth:
+            raise Refused(f'{where}: linha de frontmatter que o parser não entende: {content!r}')
+        top_value(f'{where}: item', content)
+        return None
+    key, value = match.group(1), match.group(2) or ''
+    if '\t' in content[len(key) + 1:len(content) - len(value)]:
+        raise Refused(f'{where}: tab entre {key}: e o valor; use espaço')
+    if value.startswith('#'):
+        value = ''
+    if len(stack) == 1:
+        if key in fields:
+            raise Refused(f'{where}: chave {key} repetida')
+        fields[key] = (number, value)
+    if BLOCK_SCALAR.match(value):
+        raise Refused(f'{where}: {key} em bloco > ou | não é suportado; use escalar entre aspas numa linha')
+    if value == '':
+        return ('key', column)
+    top_value(f'{where}: {key}', value)
+    return None
 
 
 def top_value(where, raw):
     if raw.startswith('['):
+        if not raw.endswith(']') and re.search(r'\][ \t]+#', raw):
+            raise Refused(f'{where} com comentário inline; tire o comentário ou ponha o valor entre aspas')
         if not raw.endswith(']'):
             raise Refused(f'{where} lista entre colchetes sem fechamento na mesma linha')
         inner = raw[1:-1].strip()
@@ -163,7 +181,7 @@ def scalar(path, fields, key):
         return None
     number, raw = fields[key]
     where = f'{path}:{number}: {key}'
-    return utf8(where, scalar_value(where, raw))
+    return scalar_value(where, raw)
 
 
 def scalar_value(where, raw):
@@ -178,16 +196,18 @@ def scalar_value(where, raw):
             raise Refused(f'{where} com escape inválido ({exc})')
         if not isinstance(value, str):
             raise Refused(f'{where} não é uma string')
-        return value
+        return utf8(where, value)
     if raw.startswith("'"):
         inner = raw[1:-1]
         if len(raw) < 2 or not raw.endswith("'") or "'" in inner.replace("''", ''):
             raise Refused(f'{where} entre aspas simples malformado')
         return inner.replace("''", "'")
-    if raw[0] in '[{&*!%@`|>-?' or raw.startswith('<<'):
+    if raw[0] in '[]{},&*!%@`|>-?' or raw.startswith('<<'):
         raise Refused(f'{where} começa com {raw[:2] if raw.startswith("<<") else raw[0]!r}, forma YAML que o parser não entende; ponha o valor entre aspas')
     if ' #' in raw or '\t#' in raw:
         raise Refused(f'{where} com comentário inline; tire o comentário ou ponha o valor entre aspas')
+    if '\t' in raw:
+        raise Refused(f'{where} sem aspas contém tab; ponha o valor entre aspas')
     unquoted_colon(where, raw)
     return raw
 
