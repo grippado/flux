@@ -41,14 +41,16 @@ Se nenhum resolver, é `UNAVAILABLE`: abortar informando que a instalação da f
 localizada.
 
 > **A família não sabe em qual harness roda, e não deve saber.** Os candidatos nomeados acima são a
-> única menção a harness específico em todo o flux, com exceção da seção 1a-harness abaixo, que
-> deriva `HARNESS`, `HARNESS_LABEL` e `FLUX_VERSION` do candidato que resolveu, e `MODEL`/`EFFORT` por
-> autorrelato do harness (mecanismo diferente, ver abaixo — não vêm do candidato que resolveu
-> `FLUX_ROOT`). Nomear um harness aqui só é
-> legítimo quando o candidato é **verificável**: uma variável que a sessão de fato define, ou um
-> marcador que existe no disco. Um candidato que nomeia um produto sem ter como confirmar a raiz
-> não resolve nada e transforma este passo numa lista de boas intenções. Tudo abaixo deste passo
-> é escrito contra `${FLUX_ROOT}` e `${FLUX_CMD}`, nunca contra o nome de um produto.
+> única menção a harness específico em todo o flux, com exceção das seções 1a-harness e 1a-run abaixo
+> (esta lê o id de sessão que cada harness expõe), e a 1a-harness
+> resolve `HARNESS` pelos marcadores de execução ativos, `HARNESS_LABEL` a partir de `HARNESS`, e
+> `FLUX_VERSION` pelo manifesto; `MODEL` vem do autorrelato e `EFFORT` de `CLAUDE_EFFORT` ou do
+> autorrelato de fallback (mecanismo diferente, ver abaixo; os dois não vêm do candidato que
+> resolveu `FLUX_ROOT`). Nomear um harness aqui só é legítimo quando o sinal da execução ativa é
+> **verificável**. Um marcador de manifesto pode resolver
+> `FLUX_ROOT`, mas não identifica o harness quando todas as instalações carregam os mesmos manifests.
+> Tudo abaixo deste passo é escrito contra `${FLUX_ROOT}` e `${FLUX_CMD}`, nunca contra o nome de um
+> produto.
 
 > **Um kit não entra nesta cascata.** Um kit é um plugin com raiz própria
 > (`${FLUX_ROOT}/shared/kit-format.md`), e a raiz dele é resolvida à parte, no Passo 1d. Acrescentá-lo
@@ -61,28 +63,38 @@ localizada.
 Derivados no mesmo passo, para que o bloco `provenance` dos artefatos e o carimbo do banner
 incluam o contexto de execução verificável.
 
-**`HARNESS`** — determinado pelo candidato que resolveu `FLUX_ROOT`:
+Precedência de `HARNESS`: quando a invocação traz o bloco `PREFLIGHT RESOLVIDO` da CLI, `HARNESS`
+é o `harness:` do bloco, e os marcadores de sessão abaixo não são consultados para o harness (ver
+`step0-cli.md`, Passo 0). Sem bloco, valem os itens abaixo.
 
-| candidato que resolveu | `HARNESS` |
+**`HARNESS`** — avaliar os marcadores de execução no ambiente do shell desta execução:
+
+1. Se `CODEX_THREAD_ID` estiver presente e não vazio, `HARNESS` é `codex`. O Codex injeta esse
+   identificador nas execuções de ferramentas de shell; ele identifica a sessão ativa mesmo quando
+   a CLI encontrou `FLUX_ROOT` por uma heurística que escolheu o cache de outro harness. Este é o marcador mais
+   específico e vence qualquer outro marcador presente. Usar somente a presença, nunca gravar o
+   valor do identificador. Isso não muda a resolução de `FLUX_ROOT`.
+2. Sem `CODEX_THREAD_ID`, aplicar a tabela aos marcadores presentes. A presença de `CLAUDECODE`
+   basta; `CLAUDE_CODE_ENTRYPOINT` e as variáveis de raiz de plugin precisam estar não vazias.
+
+| marcador de execução | `HARNESS` |
 |---|---|
-| 1 — `${CLAUDE_PLUGIN_ROOT}` | `claude-code` |
-| 2 — `${CURSOR_PLUGIN_ROOT}` | `cursor` |
-| 3 — `${CODEX_PLUGIN_ROOT}` | `codex` |
-| 4, 5, 6 | `unknown` |
+| `CLAUDECODE` presente ou `CLAUDE_CODE_ENTRYPOINT` não vazio | `claude-code` |
+| `${CLAUDE_PLUGIN_ROOT}` não vazio | `claude-code` |
+| `${CURSOR_PLUGIN_ROOT}` não vazio | `cursor` |
+| `${CODEX_PLUGIN_ROOT}` não vazio | `codex` |
 
-O candidato 4 (marcador `.codex-plugin/plugin.json`) não identifica o harness com confiança: toda
-instalação da família inclui os três manifests (`.claude-plugin/`, `.cursor-plugin/`,
-`.codex-plugin/`), portanto a presença do arquivo não confirma Codex. A regra de verificabilidade do
-Passo 1a vale aqui da mesma forma — harness só é nomeado quando o candidato é uma variável que o
-harness de fato define. Na prática, o Codex resolve pela cascata pelo candidato 4 (porque
-`CODEX_PLUGIN_ROOT` raramente é exposto pela sessão), e portanto terá `HARNESS = unknown` na maioria
-das instalações — isso é degradação declarada, não defeito.
+Se os marcadores presentes apontarem para um único harness, usar esse valor. Se apontarem para
+harnesses diferentes e nenhum marcador de maior precedência resolver o conflito, `HARNESS = unknown`.
+`CLAUDECODE` e `CLAUDE_CODE_ENTRYPOINT` são suficientes para reconhecer o Claude Code; não é
+necessário depender de `${CLAUDE_PLUGIN_ROOT}`. O Cursor continua `unknown` quando nenhum marcador
+verificável do Cursor está presente.
 
-O mapeamento pressupõe que cada variável de ambiente é exclusiva do harness que a define. Se essa
-exclusividade deixar de valer — por exemplo, um Cursor que exporte `CLAUDE_PLUGIN_ROOT` para
-compatibilidade — o candidato 1 resolveria primeiro e o artefato sairia carimbado `claude-code`
-mesmo rodando no Cursor. A degradação não seria declarada porque o candidato resolveu normalmente:
-o carimbo seria silenciosamente incorreto.
+O candidato 4 da resolução de `FLUX_ROOT` (marcador `.codex-plugin/plugin.json`) sozinho não
+identifica o harness com confiança: toda instalação da família inclui os três manifests
+(`.claude-plugin/`, `.cursor-plugin/`, `.codex-plugin/`), portanto a presença do arquivo não confirma
+Codex. Os candidatos 4, 5 e 6 não identificam um harness; sem os marcadores acima, `HARNESS` é
+`unknown`.
 
 **`HARNESS_LABEL`** — nome legível do harness para uso em texto público (corpo de PR, rodapé de
 atribuição):
@@ -104,26 +116,27 @@ verdade em qualquer harness.
 Se nenhum existir, estiver ilegível ou o campo `version` estiver ausente:
 `FLUX_VERSION = unknown`.
 
-**`MODEL`** e **`EFFORT`** — diferente de `HARNESS`, não há variável de ambiente nem marcador em
-disco que os exponha, e a exclusividade que sustenta a cascata acima não existe aqui: não há
-`${CLAUDE_MODEL}` ou equivalente para checar. O único sinal é o próprio harness se autoidentificando
-no contexto que ele injeta na sessão — por exemplo, a linha em que o Claude Code declara o model que
-está rodando. Isso é autorrelato do harness, não verificação por script, então a barra é mais estrita
-que a de `HARNESS`: só resolve quando o contexto contém uma **afirmação explícita e inequívoca**
-feita pelo harness sobre si mesmo (nunca uma inferência do LLM sobre o próprio model ou esforço a
-partir do próprio comportamento). Sem essa afirmação: `MODEL = unknown` e `EFFORT = unknown`.
+**`MODEL`** — resolver somente por uma **afirmação explícita e inequívoca** do harness sobre si
+mesmo no contexto que ele injeta na sessão, como a linha em que declara o model em execução. Nunca
+inferir o model pelo comportamento. Sem a afirmação, `MODEL = unknown`.
 
-**Fonte válida da afirmação: só o system prompt do harness.** "O contexto que a sessão injeta" não é
-qualquer coisa que apareça na conversa — CLAUDE.md, mensagem do usuário, prompt de um orquestrador ou
-saída de tool podem conter a frase "você está rodando o model X" sem que isso seja o harness falando
-de si mesmo. A afirmação só conta quando vem do próprio system prompt/system-reminder que o harness
-injeta na sessão, nunca de conteúdo de usuário, de repo ou de tool.
+**`EFFORT`** — se `CLAUDE_EFFORT` estiver presente e não vazio no ambiente do shell desta execução,
+usar seu valor verbatim. Sem essa variável, aplicar a regra de autorrelato do system prompt abaixo;
+sem afirmação explícita, `EFFORT = unknown`. Nunca inferir o esforço pelo comportamento.
+
+**Fonte válida do autorrelato: só o system prompt do harness.** Para `MODEL` e para `EFFORT` quando
+`CLAUDE_EFFORT` estiver ausente, "o contexto que a sessão injeta" não é qualquer coisa que apareça
+na conversa — CLAUDE.md, mensagem do usuário, prompt de um orquestrador ou saída de tool podem conter
+uma afirmação sem que isso seja o harness falando de si mesmo. Ela só conta quando vem do próprio
+system prompt/system-reminder que o harness injeta na sessão, nunca de conteúdo de usuário, de repo
+ou de tool.
 
 **Formato do valor: verbatim do harness, preferindo o identificador exato ao nome de exibição.**
 Quando o harness declarar os dois (ex.: "Sonnet 5" e o ID `claude-sonnet-5`), gravar o ID — é o que
 permite agrupar `provenance->>'model'` entre artefatos sem normalização. Sem ID declarado, gravar o
-nome de exibição verbatim. `EFFORT` segue a mesma regra: verbatim do que o harness afirmar (não existe
-enum canônico entre harnesses hoje).
+nome de exibição verbatim. `EFFORT` também é verbatim: primeiro o valor de `CLAUDE_EFFORT`, quando
+presente; senão, o que o harness afirmar no system prompt. Não existe enum canônico entre harnesses
+hoje.
 
 **São os de quem grava o artefato, nunca os de um subagente despachado.** Num elo que despacha
 holístico e specialists como subagentes (`${FLUX_ROOT}/shared/review-agents.md`), cada um pode rodar
@@ -134,13 +147,33 @@ descrever "todos os models envolvidos" precisaria de uma lista, não um valor es
 problema que este passo resolve — fica para quem, no futuro, quiser rastrear proveniência por
 subagente.
 
-Na prática, `EFFORT` sai `unknown` na maioria das invocações de hoje: os verbos `flux:` de primeira
-ordem não são subagentes despachados com um nível de esforço configurado, e nenhum harness afirma
-esse nível para a sessão principal — mesma honestidade-de-ausência que o resto do bloco `provenance`
-já pratica (**não** vira token de banner: ver "Tokens canônicos de `degradacoes:`" no Passo 5, abaixo).
+Quando `CLAUDE_EFFORT` está ausente e o system prompt não afirma o esforço da sessão principal,
+`EFFORT` continua `unknown` (**não** vira token de banner: ver "Tokens canônicos de `degradacoes:`"
+no Passo 5, abaixo).
 
 Os dois campos **não entram** na cascata de resolução de `FLUX_ROOT` nem afetam `HARNESS` ou
 `FLUX_CMD` — são metadado adicional do mesmo passo, não uma nova cascata.
+
+### 1a-run — `LAUNCHER_RUN_ID` e `SESSION_ID`
+
+Identificam **esta sessão** no board (`provenance.runs` e passo 1 de "Resolver o board" em
+`${FLUX_ROOT}/shared/board-template.md`). Lidos do ambiente do shell desta execução, sem inferir:
+
+- **`LAUNCHER_RUN_ID`**: só com `launcher_run_env` e `launcher_run_key` no manifesto
+  (`flux-context.md`). É o valor da variável que `launcher_run_env` nomeia, quando presente e casando
+  com `^[A-Za-z0-9._-]{1,64}$`, gravado literal sob a chave `launcher_run_key`. Sem o par no manifesto,
+  ou sem a variável, ou fora do formato: `null`, e a chave não é gravada.
+- **`SESSION_ID`**, nesta ordem: com `HARNESS = claude-code`, `CLAUDE_CODE_SESSION_ID` em formato UUID;
+  senão `FLUX_SESSION_ID`, que a CLI do flux exporta ao lançar a sessão em qualquer harness, quando
+  casar com `^[A-Za-z0-9._-]{1,64}$`; senão `null`. O valor de `CODEX_THREAD_ID` continua proibido
+  (Passo 1a-harness).
+
+Um dos dois `null` não gera token. Os **dois** `null` geram `sessao nao identificavel` no banner de
+todo elo que grava board: a sessão só é reconhecida pelo path do board que ela anunciou no chat, e uma
+compactação de contexto que o perca faz o verbo seguinte abrir um segundo board. Nesse caso a sessão
+também não reconhece a própria linha em `provenance.runs`: acrescenta uma linha nova na primeira
+escrita e, nas seguintes, só atualiza a última linha cujo `harness` e `machine` são os seus e cujo
+`started_at` é desta sessão; na dúvida, acrescenta outra, nunca reescreve a de outra run.
 
 ### 1b — `FLUX_CMD`
 
@@ -325,6 +358,7 @@ Tipos de requisito:
 | `vault` | `VAULT_ROOT` resolvido e o diretório existe |
 | `index` | o `flux-agents.json` existe e o `generated_by` é compatível. **Só isso**: o teste de frescor por repo é do elo, no momento em que ele sabe quais repos vai usar, e está em `${FLUX_ROOT}/shared/agents-index.md`. **Sempre `soft`, em elo nenhum `hard`** — nem nos que o escrevem, que abortariam na máquina onde são indispensáveis |
 | `mcp: <prefixo>` | as tools daquele prefixo estão disponíveis na sessão |
+| `web` | a sessão tem ferramenta do harness que lê a página de uma URL informada (ferramenta de busca e shell, como `curl`, não contam). **Sempre `soft`**, e só vai a `degradacoes:` quando havia URL a ler, com o token `leitura web ausente` |
 
 **Regra de fronteira:**
 
@@ -380,9 +414,10 @@ se um `subagent_type` está registrado**. Não existe `command -v` para agente. 
 de agentes que o harness injeta no contexto da sessão, o que faz desta verificação uma
 **introspecção**, não uma medição. Duas consequências, e todo o resto do contrato depende das duas.
 
-**Achar o arquivo responde outra pergunta.** Um `ls` em `.claude/agents/` diz que alguém escreveu um
-agente, não que este processo consegue invocá-lo. Quem confunde as duas produz a falha do `1a-bis`:
-lente listada no banner e nunca executada.
+**Achar o arquivo responde outra pergunta.** Listar `.claude/agents/` (pelo comando canônico de
+descoberta de agents, no 1b de `${FLUX_ROOT}/shared/review-agents.md`, que segue symlink) diz que
+alguém escreveu um agente, não que este processo consegue invocá-lo. Quem confunde as duas produz a
+falha do `1a-bis`: lente listada no banner e nunca executada.
 
 **A lista é da sessão, e a sessão do subagente não é a sua.** Um subagente pode receber um conjunto
 diferente de agentes registrados, então uma verificação feita lá dentro não é comparável com a feita
@@ -449,7 +484,12 @@ que o banner precisa ser.
 
 | token | quando | quem emite |
 |-------|--------|-----------|
-| `L3 stale` | a lente L3 roda por espelho (degrau 1 da escada) e a origem mudou desde `synced_from_sha256` | o elo que resolveu as lentes |
+| `gh ausente` | o elo declara `bin: gh` como soft e o binário não está no `PATH`; é ausência do executável, não falha de autenticação nem de acesso a um repo | o elo que declarou o soft, no banner inicial; em `flux:equip`, o Step 4e também o reemite se o binário sumir antes da publicação |
+| `gh nao autenticado` | `gh auth status` falha para o host do destino aprovado; o repo pode continuar acessível após autenticação | `flux:equip`, Step 4e, quando o preflight de publicação falhar |
+| `destino GitHub inacessivel` | autenticação passou, mas `gh repo view` não consegue ler o destino `owner/name` aprovado | `flux:equip`, Step 4e, quando o preflight de publicação falhar |
+| `sem permissao de escrita GitHub` | `gh repo view` identifica o destino aprovado, mas `viewerPermission` não permite criar a branch e PR | `flux:equip`, Step 4e, quando o preflight de publicação falhar |
+| `destino sem checkout local` | no modo `--l3-pr`, o `owner/name` escolhido não tem checkout local utilizável para criar uma worktree; reemitir o banner após a escolha, com `destino: nao resolvido`, e parar antes da prévia | `flux:equip`, Step 4e, após o Gate A |
+| `L3 stale` | a lente L3 roda por espelho (degrau 1 da escada) e a origem mudou desde `synced_from_sha256`, com o hash atual da origem recalculado pela receita do hash do conjunto (1b do `${FLUX_ROOT}/shared/review-agents.md`) | o elo que resolveu as lentes |
 | `indice ausente` | não há `flux-agents.json` na raiz de agents | idem |
 | `indice stale` | há índice, e ele não passou o teste de frescor | idem |
 | `kit ambiguo` | N kits, **já filtrados por `provides`** (a contagem é sempre depois do filtro), casaram com o mesmo repo, **e o degrau que ia escolher entre eles foi de fato alcançado** — ambiguidade só é acionável para quem ia escolher, e a cascata de L2 para no primeiro degrau que existir. Sai com a lista dos candidatos (`${FLUX_ROOT}/shared/kit-format.md`) | o elo que **consome** `KIT_ROOTS`: hoje, só o degrau 4 da cascata de L2 (`${FLUX_ROOT}/shared/review-agents.md`), na leitura. **Na escrita: não implementado** (LAB-71) |
@@ -457,23 +497,33 @@ que o banner precisa ser.
 | `kit nao avaliado` | o casamento daquele kit **dependeria** de `files`/`any_of` — ele não declara `repos`, ou declara e não casou por ele — e não há checkout local para testar. Nunca "casa por arquivo": o que não pôde ser testado não passou nem falhou | idem |
 | `kit origem nao consultada` | o degrau 3 do Passo 1d (irmãos de `${FLUX_ROOT}`) foi barrado pela guarda, porque `FLUX_ROOT` veio dos candidatos 4, 5 ou 6 — sai com a remediação (`kits` no manifesto), nunca sozinho | o **Passo 1d**, e é o único token de kit que sai de lá: afirmar que uma origem não foi consultada não exige ler arquivo nenhum |
 | `fonte L1 por nome` | `holistic_reviewer` do manifesto é apenas um nome (sem arquivo correspondente legível), logo a fonte de instruções não pôde ser resolvida por ele e L1 caiu para o genérico da família — sai com o nome configurado e o path da fonte que de fato rodou | o Passo 3 do preflight, no runtime Codex (`${FLUX_ROOT}/shared/codex-compat.md`) |
-| `harness nao verificavel` | `HARNESS = unknown`: nenhum dos candidatos 1–3 resolveu `FLUX_ROOT`, portanto o harness não pôde ser identificado — a linha `carimbo:` exibe `unknown` | o Passo 1a-harness |
-| `transporte mcp` | um canal com dois caminhos (`${FLUX_ROOT}/shared/api-first.md`) foi servido pelo MCP em vez da API — sai com o canal e o motivo em grafia fixa: `transporte mcp (linear: sem token \| token nao autentica \| alvo nao enxergado \| canario falhou \| leitura falhou \| opt-out)`. Caminho por API não gera token: é o default, e declarar o default é ruído | o elo que aplicou o contrato (`issue`, `build`, `land`) |
-| `versao ilegivel` | `FLUX_VERSION = unknown`: nenhum dos três manifests (`plugin.json`) foi lido com sucesso ou o campo `version` estava ausente — a linha `carimbo:` exibe `unknown` | o Passo 1a-harness |
+| `harness nao verificavel` | `HARNESS = unknown`: sem o bloco `PREFLIGHT RESOLVIDO`, nenhum marcador identifica um único harness depois da precedência (marcadores ausentes ou em conflito); a linha `carimbo:` exibe `unknown` | o Passo 1a-harness |
+| `transporte mcp` | um canal com dois caminhos (`${FLUX_ROOT}/shared/api-first.md`) foi servido pelo MCP em vez da API — sai com o canal e o motivo em grafia fixa: `transporte mcp (linear: sem token \| token nao autentica \| token mal formatado \| alvo nao enxergado \| canario falhou \| leitura falhou \| opt-out)`. `token mal formatado` substitui `token nao autentica` quando a conferência de "Ler o token" acusa aspas ou espaço em volta do valor. Caminho por API não gera token: é o default, e declarar o default é ruído | o elo que aplicou o contrato (`issue`, `build`, `land`) |
+| `versao ilegivel` | `FLUX_VERSION = unknown`: nenhum dos três manifests (`plugin.json`) existe, ou o primeiro que existe está ilegível ou sem o campo `version` — a linha `carimbo:` exibe `unknown` | o Passo 1a-harness |
 | `chain interrompido` | um elo do chain parou por falha, ou deixou decisão sem resposta, e os elos seguintes **não rodaram** — sai com o elo e o motivo, e acompanha o bloco de estado do chain. Usuário que escolhe a saída inócua de um gate **não** gera este token: é decisão, não interrupção | o `flux:chain` (`${FLUX_ROOT}/shared/chain.md`, "Falha no meio") |
-| `pergunta estruturada ausente` | o harness é Codex, `request_user_input` não está disponível na sessão foi aceita sem escolha ou voltou vazia nas três tentativas, e o GATE caiu no menu numerado de `${FLUX_ROOT}/shared/hitl.md`; sai sem motivo adicional. Menu que não coube na ferramenta e sessão headless não geram token: o numerado ali é o contrato, não ausência | o elo que apresenta o gate (`${FLUX_ROOT}/shared/codex-compat.md`, "Perguntas ao usuário") |
+| `pergunta estruturada ausente` | a sessão não oferece pergunta estruturada ou a chamada foi recusada, então a `GateSpec` vai ao menu numerado. Ausência conhecida sai por potencial no banner inicial. No Codex fora da linha de auto-resolução, inclui o `request_user_input` aceito sem devolver escolha (cai já na primeira chamada) e o que voltou vazio três vezes seguidas para o mesmo gate. A recusa e as três respostas vazias valem para o gate em que ocorreram, não para a run, e reemitem o banner depois desse gate. O `request_user_input` aceito sem escolha mostra que a sessão não tem round-trip: daquele gate em diante nenhum gate chama a ferramenta, o token vale para o resto da run e o banner é reemitido uma vez, depois desse gate. Na linha de auto-resolução, só a ferramenta indisponível gera este token por potencial; com ela disponível, sai só `gate digitado`. Menu acima do limite da ferramenta e sessão headless não geram token: o numerado ali é o contrato, não ausência | o elo que apresenta o GATE; no Codex, conforme `${FLUX_ROOT}/shared/codex-compat.md`, "Perguntas ao usuário" |
+| `gate digitado` | por potencial: o harness está na linha de auto-resolução (`${FLUX_ROOT}/shared/hitl.md`, "Auto-resolução por tempo"), a pergunta estruturada está disponível na sessão, e o elo pode apresentar GATE, que então vai ao menu numerado com resposta digitada, sem chamar a ferramenta. Declarado no banner inicial, antes de qualquer gate. Sai sem motivo adicional. Exclusividade com `pergunta estruturada ausente`, que vale só aqui: na linha de auto-resolução a ferramenta nunca é chamada, então a presença dela na sessão decide o token da run inteira (disponível, `gate digitado`; ausente, só `pergunta estruturada ausente`), e os dois nunca saem juntos. Gate reapresentado no numerado depois de renderizado pela ferramenta por engano gera `gate digitado`. Sessão headless (o bloco traz `gate_signal:`) não gera o token; vale o sinal de `${FLUX_ROOT}/shared/hitl.md`, "Execução headless" | o elo que apresenta o gate (`${FLUX_ROOT}/shared/hitl.md`, "Auto-resolução por tempo") |
 | `gate signal indisponivel` | o bloco `PREFLIGHT RESOLVIDO` da invocação traz `gate_signal: indisponivel (<motivo>)`: a CLI não tem como receber o sinal de gate pendente nesta execução; sai com o motivo que o bloco trouxe, sem reescrever. Campo ausente **não** gera token | ainda não implementado por nenhum elo: quem passar a **ler** o bloco da invocação e puder parar num gate (`${FLUX_ROOT}/shared/hitl.md`, "Execução headless") |
 | `gate signal nao gravado` | o bloco traz `gate_signal: <caminho>` e a gravação do sinal falhou (diretório ausente, sem permissão, rename recusado): sai com o motivo literal do erro, e o gate ficou pendente sem sinal. Não bloqueia o elo | ainda não implementado por nenhum elo: o mesmo que lê `gate_signal` (`${FLUX_ROOT}/shared/hitl.md`, "Execução headless") |
+| `rastro de force-push so no chat` | o elo pode publicar resolução de conflito com `--force-with-lease` (`${FLUX_ROOT}/shared/merge-conflict-gate.md`, seção 5) e roda sem board, então o relato do push sai só no resumo da rodada. Declarado no banner inicial, antes de qualquer push. `--dry` e `--no-rebase` não geram o token: não publicam resolução | o `flux:iterate` em perfil sem `VAULT_ROOT` e sem `--parent-board` |
+| `fallback generico no conflito (<causa>)` | a tentativa de resolução do `flux:iterate` usa o executor genérico por falta de orientação aplicável dos specialists; `<causa>` identifica o caso real. Depois de conhecido o resultado, reemitir o banner completo, preservando as lentes disponíveis e anexando o token a `degradacoes:` | o `flux:iterate`, em runtime, conforme `${FLUX_ROOT}/shared/merge-conflict-gate.md` |
+| `alias sem diretorio` | o pedido ao `flux:reply` não traz permalink do Slack e nomeia pessoa ou canal por nome ("com X", "no Y"), e o manifesto não declara `slack_directory` (ou o arquivo não abre, ou `version` não é a conhecida). Permalink informado **não** gera o token: não havia alias a resolver. Sai sem motivo adicional | o `flux:reply` (`${FLUX_ROOT}/shared/slack-directory.md`, "Degradação") |
+| `rastro de gate so no chat` | o `flux:reply` rodou o caminho rápido do diretório (sem board, sem Timeline) e apresentou GATE: o bloco da `GateSpec` e o resultado da escolha saem só no chat, como pede `${FLUX_ROOT}/shared/hitl.md`, "Registrar antes e depois". Sai sem motivo adicional | o `flux:reply`, no caminho rápido |
+| `status-reacao: suprimido (pr-propria)` | o `flux:reply` suprimiu o gate de status porque a mensagem do pedido é do próprio usuário e a PR não está mergeada (`${FLUX_ROOT}/shared/slack-directory.md`, "Autoria da mensagem do pedido no gate de status"). Sai sem motivo adicional | o `flux:reply`, no caminho rápido, no relatório e no banner reemitido depois do gate |
+| `leitura web ausente` | o pedido traz URL de web aberta e a leitura não pôde ser feita (sem ferramenta na sessão ou no subagente, sem subagente, falha no despacho ou leitura negada): os links viram lacuna. Pedido sem URL não gera o token | o `flux:prospect` |
+| `sem vault` | o elo grava board, mas `VAULT_ROOT` não está resolvido: o board sai só no chat (ou em `--save <dir>`). Pode levar motivo entre parênteses, ex.: `sem vault (parecer nao persiste)` | todo elo que grava board (`${FLUX_ROOT}/shared/board-template.md`, "Resolver o board") |
+| `sessao nao identificavel` | `LAUNCHER_RUN_ID` e `SESSION_ID` são `null` (Passo 1a-run): a regra de um board por sessão depende do path anunciado no chat. Sai sem motivo adicional | todo elo que grava board |
 
 **Kit ausente ou não aplicável não é degradação e não vai ao banner.** É o caso comum, e declará-lo
 encheria de ruído o banner de toda máquina que não usa kit. Só os quatro estados de kit acima são
 acionáveis, e só o que é acionável se declara.
 
 **`MODEL = unknown` e `EFFORT = unknown` não geram token e não vão a `degradacoes:`**, pelo mesmo
-critério do kit ausente: nenhum harness afirma `EFFORT` para a sessão principal hoje, então o token
-apareceria em praticamente todo banner emitido — ruído, não sinal acionável. A honestidade-de-ausência
-dos dois campos vive só no valor `unknown` gravado no `provenance` do artefato (Passo 1a-harness
-acima), não no banner. Diferente de `harness nao verificavel`/`versao ilegivel`, que **são** token:
+critério do kit ausente: são ausências de metadado, não sinal acionável. `EFFORT` fica `unknown` se
+`CLAUDE_EFFORT` e o autorrelato explícito estiverem ausentes; `MODEL` fica `unknown` sem autorrelato
+explícito. A honestidade-de-ausência dos dois campos vive só no valor `unknown` gravado no
+`provenance` do artefato (Passo 1a-harness acima), não no banner. Diferente de `harness nao
+verificavel`/`versao ilegivel`, que **são** token:
 `HARNESS`/`FLUX_VERSION` têm candidato verificável por variável/arquivo, então `unknown` ali é sinal
 de que a cascata falhou — informação rara e acionável, que vale aparecer de relance.
 
@@ -534,7 +584,7 @@ aqui para que nenhum elo os invente e nenhum elo com direito a eles os omita:
 
 | campo | quem emite | o que declara |
 |-------|-----------|---------------|
-| `holistico:` | todos, **menos** `flux:build`, `flux:equip`, `flux:map`, `flux:refine` e `flux:reply` | o agente da lente L1, quando o elo resolve um |
+| `holistico:` | todos, **menos** `flux:build`, `flux:equip`, `flux:map`, `flux:prospect`, `flux:refine` e `flux:reply` | o agente da lente L1, quando o elo resolve um |
 | `motor:` | `flux:build` e `flux:equip` | `{nativo <cmd> \| exec_fallback <cmd> \| autonomo \| ausente}` |
 | `destino:` | `flux:equip` e `flux:map` | `{path canonico aprovado \| nao resolvido}` |
 
