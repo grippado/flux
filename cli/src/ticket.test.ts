@@ -49,7 +49,7 @@ describe("ticketFromLinearUrl", () => {
   });
 
   test("normaliza para maiúsculas e mantém LAB-123", () => {
-    expect(ticketFromLinearUrl("https://linear.app/g-lab-s/issue/lab-123/foo")).toBe("LAB-123");
+    expect(ticketFromLinearUrl("https://linear.app/acme/issue/lab-123/foo")).toBe("LAB-123");
   });
 
   test("sem id de issue retorna null", () => {
