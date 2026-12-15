@@ -40,6 +40,11 @@ describe("findTicket: ticket dentro de texto", () => {
     expect(findTicket("xAIPROD-123")).toBeNull();
     expect(findTicket("AIPROD-123abc")).toBeNull();
   });
+
+  test("não reconhece ticket colado a underscore", () => {
+    expect(findTicket("fix_LAB-123")).toBeNull();
+    expect(findTicket("feature/LAB-123_x")).toBeNull();
+  });
 });
 
 describe("ticketFromLinearUrl", () => {
