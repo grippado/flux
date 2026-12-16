@@ -59,6 +59,9 @@ jobs:
       - name: test-check-shared-refs
         run: scripts/test-check-shared-refs.sh
 
+      - name: check-public-residue
+        run: scripts/check-public-residue.sh
+
       - name: shellcheck
         run: shellcheck plugins/flux/scripts/run.sh scripts/test-run.sh scripts/check-prune-parity.sh scripts/check-context-ascent.sh scripts/check-agents-hash.sh scripts/check-shared-refs.sh scripts/test-check-shared-refs.sh
 

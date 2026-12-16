@@ -435,7 +435,7 @@ A review **não tem nota própria**: é a seção `## 🔎 Review · PR #N` do b
 rodada por execução, sem apagar as anteriores (heading e níveis no `review-artifact-template.md`). Sem board resolvido,
 nasce um, **perfil review** do template: `<VAULT_ROOT>/0-inbox/YYYY-MM-DD-HHMM-flux-review-pr<N>-<repo-slug>.md`
 (sem PR: `flux-review-<repo-slug>-<branch-slug>.md`, com a `case_key` `branch:<owner>/<repo>@<branch>`), `type: pr-review`, com `repo`, `pr_number`,
-`context`, `pending_organize: true` e `case_keys` no frontmatter: é o sinal com que o `/organize`
+`context`, `pending_organize: true` e `case_keys` no frontmatter: é o sinal com que a triagem do vault
 roteia a nota.
 
 ### 6. Renderizar template e gravar
