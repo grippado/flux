@@ -53,7 +53,7 @@ fonte barata é o índice, quando ele existe e está fresco (`${FLUX_ROOT}/share
 
 ```bash
 find -L "$HOME" -maxdepth 6 \
-  \( -name .git -o -name node_modules -o -name .cache -o -name .npm -o -name .yarn \
+  \( -name .git -o -name node_modules -o -name .cache -o -name .npm -o -name .yarn -o -name .worktrees \
      -o -path "$HOME/Library" -o -path "$HOME/Applications" -o -path "$HOME/Pictures" \
      -o -path "$HOME/Movies" -o -path "$HOME/Music" -o -path "$HOME/.Trash" \
      -o -path "$HOME/go" -o -path "$HOME/.local" \) -prune -o \
@@ -132,6 +132,13 @@ argumento lê a working tree do `cwd`, e aí o `cwd` **é** o alvo).
 
 **4. Nada disso achou manifesto** → perfil genérico.
 
+**`FLUX_MANIFEST` (só o CLI lê).** Quando a variável de ambiente `FLUX_MANIFEST` aponta para um
+manifesto existente e com JSON válido, o `flux resolve` usa esse manifesto em vez de subir a árvore a
+partir da âncora; o diretório do contexto é o pai do `.claude/` (ou `.cursor/`) que o contém. Valor
+inexistente ou inválido gera aviso e cai na busca normal. As funções geradas por `flux aliases` a
+exportam, para o contexto não se perder quando o diretório de entrada fica fora da árvore do manifesto.
+As skills não leem a variável.
+
 ### Ordem obrigatória: parse do alvo antes da resolução de contexto
 
 Ancorar no alvo só é possível se o alvo já foi lido. Todo elo segue esta ordem, e não outra:
@@ -163,7 +170,7 @@ com o reviewer de outro time sem que nada acuse o problema.
   auditável:
 
   ```
-  perfil: arco (âncora: alvo ~/code/acme/api-gateway) · nivel: FULL · ...
+  perfil: acme (âncora: alvo ~/code/acme/api-gateway) · nivel: FULL · ...
   ```
 
 ### Campos
@@ -221,8 +228,8 @@ com o reviewer de outro time sem que nada acuse o problema.
   "quality_gate": {
     "provider": "sonarcloud",
     "host": "https://sonarcloud.io",
-    "org": "olaisaac",
-    "project_key_template": "OlaIsaac_{repo}",
+    "org": "acme",
+    "project_key_template": "Acme_{repo}",
     "token_env": "SONAR_TOKEN",
     "secrets_file": "~/.secrets"
   }
@@ -337,7 +344,8 @@ com o reviewer de outro time sem que nada acuse o problema.
   o elo assume um vault sem separação por contexto e usa `vault_root` também como raiz de leitura.
 - `workspace_root` — raiz onde os checkouts dos repos vivem, usada por
   `flux:land` pra resolver checkouts cross-repo. Sem o campo, assume o pai do diretório
-  (`.claude/` ou `.cursor/`) onde o manifesto foi encontrado.
+  (`.claude/` ou `.cursor/`) onde o manifesto foi encontrado. Se o valor for relativo, use
+  esse mesmo pai como base.
 - `linear_org` — org do Linear, usada por `flux:issue` pra montar URLs de ticket
   (`https://linear.app/{linear_org}/issue/...`) e pelo doc apontado em `linear_ops` no roteamento de team.
 - `tracker_repo_map` — opcional. Mapa `{ "<projeto ou time do tracker>": "<slug de repo>" }`, terceira e
@@ -345,6 +353,16 @@ com o reviewer de outro time sem que nada acuse o problema.
   slug. **Sem o campo a fonte simplesmente não existe**: adivinhar repo a partir de nome de time é
   como o elo acaba rodando no contexto errado com aparência de acerto.
 - `repos` — repos conhecidos do contexto (usado por `flux:land` pra resolver targets cross-repo).
+- `alias_cwd` — opcional. Diretório onde as funções geradas por `flux aliases` dão `cd`; sem o campo (ou
+  com string vazia), vale `workspace_root`. Aceita `~` e `~/`; caminho relativo resolve contra o diretório
+  de contexto (o pai de `.claude/` ou `.cursor/`), como `workspace_root`. Útil quando algo do seu ambiente depende
+  do diretório de entrada. Só o CLI lê; as skills ignoram. Diretório inexistente ou com caractere de
+  controle faz o contexto ser pulado com aviso.
+- `alias_prefix` — opcional. Prefixo das funções de shell geradas por `flux aliases`
+  (`<alias_prefix>-flux-<verbo>`). Sem o campo (ou com string vazia), vale `name`. Só o CLI lê; as skills
+  ignoram. Só `[A-Za-z0-9_-]` entra no nome da função: cada sequência de caracteres inválidos vira um
+  único `-` e `-` nas pontas é aparado. Prefixo sem nenhum caractere válido faz o contexto ser pulado
+  com aviso.
 - `exec_command` — nome do comando **nativo de execução** dos repos deste contexto, usado pelo `flux:build`
   pra descobrir o motor (`<repo>/.claude/commands/<exec_command>.md`). Default: `workflow`.
 - `exec_fallback` — comando de implementação usado pelo `flux:build` quando o repo não tem motor

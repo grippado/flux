@@ -1,9 +1,14 @@
-import { resolveContext } from "./resolve.ts";
+import { resolveContext, scanForManifests } from "./resolve.ts";
+import { generateAliases, shellQuote } from "./aliases.ts";
+import { chmodSync, mkdirSync, writeFileSync } from "fs";
+import { homedir } from "os";
+import { dirname, resolve as resolvePath } from "path";
 import { buildPromptBody, buildCommand, resolveInvocation } from "./prompt.ts";
 import { resolveHarness, harnessInstallHint, assertCanonicalHarness, CANONICAL_HARNESSES, DEFAULT_HARNESS_WARNING, type HarnessResolution } from "./harness.ts";
 import { launchClaude, runHere, runRemote, runResume, buildResumeCmd, buildRemoteSshArgv, listSshHostAliases, checkRemotesReachable } from "./launch.ts";
 import { runPreflight, type PreflightResult } from "./preflight.ts";
 import { gatherPr } from "./gather.ts";
+import { TICKET_PATTERN, ticketFromLinearUrl } from "./ticket.ts";
 import { repoSlugFromTarget } from "./github-url.ts";
 import { generateSessionId, isValidClaudeSessionId, isValidSessionId, markSessionEnded, sessionsDir, writeSessionFile } from "./session.ts";
 import { closeGateChannel, describeGateSignal, effectiveExitCode, planGateChannel, armGateChannel, readGateSignal, unavailableReason } from "./gate.ts";
@@ -12,6 +17,7 @@ import { beginRecording, finishRecording, scriptAvailable, type RunHandle, type 
 
 export const SUPPORTED_VERBS = ["review", "refine", "issue", "build", "peek", "iterate", "land", "reply", "map", "equip"] as const;
 type Verb = typeof SUPPORTED_VERBS[number];
+export const ALIAS_VERBS: readonly string[] = SUPPORTED_VERBS.filter((v) => v !== "map");
 
 const VERB_HINTS: Record<Verb, string> = {
   review: "revisão formal de PR/doc (specialists + reviewer)",
@@ -26,7 +32,7 @@ const VERB_HINTS: Record<Verb, string> = {
   equip: "equipa um repo com motor de execução + specialists",
 };
 
-export const TICKET_PATTERN = /^[A-Z]{2,5}-\d+$/;
+export { TICKET_PATTERN };
 export const LINEAR_URL_PATTERN = /^https?:\/\/linear\.app\//;
 
 function isTicket(s: string): boolean {
@@ -43,6 +49,7 @@ function printUsage(): void {
   console.error("     flux gather pr <n|URL> [--repo owner/repo] [--threads] [--out <dir>] --json");
   console.error("     flux session end <id>  (ou defina FLUX_SESSION_ID no ambiente e omita <id>)");
   console.error("     flux resume <uuid> [--repo <slug>] [--yes|-y] [--dry] [--safe] [--harness claude]  (retoma uma sessão do Claude Code como fork; mesmo cwd e conta da sessão original)");
+  console.error("     flux aliases [--repos] [--out <arquivo>]  (gera funções de shell <contexto>-flux-<verbo> a partir dos manifestos)");
   console.error("     flux <verbo> [alvo] [--repo <slug>] [--dry] [--safe] [--new] [--remote [alias]] [--yes|-y] [--harness <claude|cursor|codex>]");
   console.error("     flux review <PR> --record  (grava o run local em ~/.flux/runs/<run_id>/; só review, modo here)");
   console.error("     flux <verbo> ... --remote  (sem alias: pergunta interativamente qual máquina alcançável usar)");
@@ -68,6 +75,7 @@ function parseArgs(argv: string[]): {
   threads: boolean;
   harness: string | null;
   record: boolean;
+  repos: boolean;
   rest: string[];
 } {
   const args = [...argv];
@@ -86,6 +94,7 @@ function parseArgs(argv: string[]): {
   let threads = false;
   let harness: string | null = null;
   let record = false;
+  let repos = false;
   const rest: string[] = [];
 
   if (args.length > 0) {
@@ -135,6 +144,9 @@ function parseArgs(argv: string[]): {
     } else if (a === "--threads") {
       threads = true;
       i++;
+    } else if (a === "--repos") {
+      repos = true;
+      i++;
     } else if (a === "--record") {
       record = true;
       i++;
@@ -160,7 +172,7 @@ function parseArgs(argv: string[]): {
     }
   }
 
-  return { subcommand, target, repo, family, out, json, dry, safe, openNew, remote, remotePrompt, yes, threads, harness, record, rest };
+  return { subcommand, target, repo, family, out, json, dry, safe, openNew, remote, remotePrompt, yes, threads, harness, record, repos, rest };
 }
 
 async function runResolve(opts: {
@@ -267,8 +279,7 @@ async function runVerb(opts: {
   let effectiveTarget = target;
   let effectiveRepo = repo;
   if (target && LINEAR_URL_PATTERN.test(target)) {
-    const idMatch = target.match(/\/issue\/([A-Z]{2,5}-\d+)/i);
-    const ticketId = idMatch ? idMatch[1].toUpperCase() : null;
+    const ticketId = ticketFromLinearUrl(target);
     if (!effectiveRepo) {
       const hint = ticketId ?? "<ID>";
       effectiveRepo = promptForRepo(`Alvo de ticket Linear "${hint}" requer --repo`);
@@ -762,7 +773,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const { subcommand, target, repo, family, out, json, dry, safe, openNew, remote, remotePrompt, yes, threads, harness, record, rest } = parseArgs(argv);
+  const { subcommand, target, repo, family, out, json, dry, safe, openNew, remote, remotePrompt, yes, threads, harness, record, repos, rest } = parseArgs(argv);
 
   if (!subcommand) {
     printUsage();
@@ -837,6 +848,25 @@ async function main(): Promise<void> {
 
   if (subcommand === "resume") {
     await runResumeCommand({ target, repo, dry, safe, openNew, remote, remotePrompt, rest, harnessFlag: harness, json, threads, family, out });
+    return;
+  }
+
+  if (subcommand === "aliases") {
+    const result = generateAliases(
+      scanForManifests([homedir()]),
+      ALIAS_VERBS,
+      { repos },
+    );
+    for (const w of result.warnings) console.error(`aviso: ${w}`);
+    if (out) {
+      const outPath = resolvePath(process.cwd(), out);
+      mkdirSync(dirname(outPath), { recursive: true, mode: 0o700 });
+      writeFileSync(outPath, result.script, { mode: 0o600 });
+      chmodSync(outPath, 0o600);
+      console.log(`source ${shellQuote(outPath)}`);
+      return;
+    }
+    process.stdout.write(result.script);
     return;
   }
 
