@@ -368,7 +368,7 @@ Tipos de requisito:
 > [`codex-compat.md`](codex-compat.md): `holistic_reviewer` do manifesto (somente se for path
 > explícito e legível), override do checkout (`.claude/agents/reviewer.md`, depois
 > `.cursor/agents/reviewer.md`), depois `${FLUX_ROOT}/agents/pr-reviewer.md`. Um
-> `holistic_reviewer` que seja apenas nome (como `arco-pr-reviewer`) não prova que há arquivo nem
+> `holistic_reviewer` que seja apenas nome (como `acme-pr-reviewer`) não prova que há arquivo nem
 > agente registrado. Declarar essa tentativa como degradação e só anunciar/invocar a fonte que foi
 > realmente lida pelo subagente nativo. As regras abaixo, sobre `subagent_type`, continuam para
 > Claude Code e Cursor.
@@ -507,6 +507,7 @@ que o banner precisa ser.
 | `pilha so reportada` | o `flux:land` não tem como despachar a propagação em pilha (`${FLUX_ROOT}/shared/stack-propagation.md`), porque `FLUX_CMD` é `UNAVAILABLE` (o caso do Codex) ou não há como despachar subagente. Declarado no banner inicial pela capacidade, antes de saber se a entrega tem pilha: se tiver, a defasagem sai só no painel, a PR de cima fica em `hold` e nada é reescrito. Sai sem motivo adicional. `--no-restack` **não** gera o token: é escolha, não perda | o `flux:land` (fase 4a e passo 2b do watch) |
 | `alias sem diretorio` | o pedido ao `flux:reply` não traz permalink do Slack e nomeia pessoa ou canal por nome ("com X", "no Y"), e o manifesto não declara `slack_directory` (ou o arquivo não abre, ou `version` não é a conhecida). Permalink informado **não** gera o token: não havia alias a resolver. Sai sem motivo adicional | o `flux:reply` (`${FLUX_ROOT}/shared/slack-directory.md`, "Degradação") |
 | `rastro de gate so no chat` | o `flux:reply` rodou o caminho rápido do diretório (sem board, sem Timeline) e apresentou GATE: o bloco da `GateSpec` e o resultado da escolha saem só no chat, como pede `${FLUX_ROOT}/shared/hitl.md`, "Registrar antes e depois". Sai sem motivo adicional | o `flux:reply`, no caminho rápido |
+| `status-reacao: suprimido (pr-propria)` | o `flux:reply` suprimiu o gate de status porque a mensagem do pedido é do próprio usuário e a PR não está mergeada (`${FLUX_ROOT}/shared/slack-directory.md`, "Autoria da mensagem do pedido no gate de status"). Sai sem motivo adicional | o `flux:reply`, no caminho rápido, no relatório e no banner reemitido depois do gate |
 | `leitura web ausente` | o pedido traz URL de web aberta e a leitura não pôde ser feita (sem ferramenta na sessão ou no subagente, sem subagente, falha no despacho ou leitura negada): os links viram lacuna. Pedido sem URL não gera o token | o `flux:prospect` |
 | `sem vault` | o elo grava board, mas `VAULT_ROOT` não está resolvido: o board sai só no chat (ou em `--save <dir>`). Pode levar motivo entre parênteses, ex.: `sem vault (parecer nao persiste)` | todo elo que grava board (`${FLUX_ROOT}/shared/board-template.md`, "Resolver o board") |
 | `sessao nao identificavel` | `LAUNCHER_RUN_ID` e `SESSION_ID` são `null` (Passo 1a-run): a regra de um board por sessão depende do path anunciado no chat. Sai sem motivo adicional | todo elo que grava board |

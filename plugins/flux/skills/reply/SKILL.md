@@ -77,7 +77,7 @@ Sem manifesto: `VAULT_ROOT` = não persiste por default (só imprime o board no 
 
 | Verbo | Aliases | Semântica | Saída |
 |-------|---------|-----------|-------|
-| `responder` | `draft`, `reply` | Núcleo. Lê a conversa, colhe dados, redige resposta embasada, julga (Maria Bonita), cria/atualiza o board, oferece rascunho. Depois fica vigiando (watch default), salvo `--once`. | board em `<VAULT_ROOT>/0-inbox/` + rascunho Slack |
+| `responder` | `draft`, `reply` | Núcleo. Lê a conversa, colhe dados, redige resposta embasada, julga (carimbo de veredito), cria/atualiza o board, oferece rascunho. Depois fica vigiando (watch default), salvo `--once`. | board em `<VAULT_ROOT>/0-inbox/` + rascunho Slack |
 | `acompanhar` | `watch` | Igual ao `responder`, forma explícita do modo watch (fica de olho nas superfícies do caso; novidades realimentam o board). | mesmo board, cresce por rodada |
 | `mudou` | `migrou`, `move` | **Migração explícita de contexto.** O o usuário informa que o caso continua em outro lugar. Registra a superfície nova no board existente (sem criar board novo), lê o que já rolou lá, reconcilia o que foi levado contra o dossiê, e segue o pipeline normal a partir da superfície nova. | mesmo board + nova superfície |
 
@@ -254,7 +254,7 @@ Se o verbo é `mudou` (ou a superfície é nova), executar aqui a rotina de `## 
 
 Do texto da thread, extrair:
 - **Repos citados** — casar contra a lista de `REPOS` do contexto resolvido (ou contra repos detectados localmente em `WORKSPACE_ROOT` se sem manifesto).
-- **PRs / tickets** — regex `#\d+` e `[A-Z]{2,5}-\d+` (ex.: `ENG-4122`).
+- **PRs / tickets** — regex `#\d+` e `\b[A-Z]{2,10}-\d+\b` (ex.: `ENG-4122`).
 - **Claims** — as afirmações que pedem embasamento de código.
 - **`PERGUNTAS_ABERTAS`** — as perguntas e dúvidas dirigidas a quem responde, deixadas pelo interlocutor na mensagem que motivou esta rodada, **verbatim** ("Não sei se entendo isso aqui", "Tem alguma sugestão de como fazer?"). Cada uma exige resposta própria no rascunho. Pergunta retórica ou já respondida na thread não entra.
 
@@ -311,9 +311,9 @@ Passar também, quando o board já existe: as **pendências em aberto** do paine
 
 O answerer retorna `JULGAMENTO` (`responder|reagir|nada` + emoji se `reagir`), `RASCUNHO` (Slack-safe), `PONTO_DE_ATENCAO` e `ATA` (a matéria-prima da Timeline e do delta do painel). Guardar como `ANSWER`.
 
-### 6. Carimbo Maria Bonita
+### 6. Carimbo de veredito
 
-Invocar `Skill(maria-bonita)` uma vez para carimbar o veredito de 1 linha no chat e sanity-check do corte `responder/reagir/nada`. É a voz de fechamento; não duplica a lógica (que já vive no answerer), só confirma e dá o tom.
+Carimbar uma vez, no chat, o veredito de 1 linha e fazer o sanity-check do corte `responder/reagir/nada`. É a voz de fechamento; não duplica a lógica (que já vive no answerer), só confirma e dá o tom.
 
 ### 7. Criar / atualizar o board
 
@@ -347,7 +347,7 @@ rascunho e conferir, uma a uma, que **nenhuma** destas formas aparece fora de um
 
 - `` `<algo>.<ext>:<numero>` `` — citação de código nua.
 - `` `#<numero>` `` ou `#<numero>` solto — PR nua.
-- `[A-Z]{2,5}-\d+` fora de link — ticket nu.
+- `\b[A-Z]{2,10}-\d+\b` fora de link — ticket nu.
 
 Achou alguma: **resolver o link e reescrever antes de salvar**. Não resolveu (repo sem checkout, SHA
 indisponível): tirar os backticks de citação daquele trecho, dizer em uma frase por que não há link, e
@@ -429,9 +429,16 @@ no banner o token `rastro de gate so no chat`.
 
 *Segundo GATE, depois de salvar*, só quando o canal tem `status_reactions` e o intent é sobre uma PR. O
 `state` da `GateSpec` traz: veredito (`approved`, `commented` ou `desconhecido`, com origem: review da
-sessão ou ausente) e a mensagem do pedido (`ts`, com origem: busca no canal pela URL da PR, a mesma do
-`in_thread_of_pr_post`, quando o intent não é de réplica em thread). Mensagem do pedido não achada: o
-mesmo GATE do contrato. "Atualizar o status da PR na mensagem do pedido?":
+sessão ou ausente); a mensagem do pedido (`ts`, com origem: busca no canal pela URL da PR, a mesma do
+`in_thread_of_pr_post`, quando o intent não é de réplica em thread); e o estado da PR (`state` e
+`mergedAt`, com origem: `gh pr view <url> --json state,mergedAt`, como o `flux:iterate`). `gh`
+indisponível ou comando falho: `AskUserQuestion` "A PR já foi mergeada?", sem opção recomendada, e a
+resposta entra como estado da PR. Mensagem do pedido não achada: o mesmo GATE do contrato. Antes de
+montar o gate, aplicar a autoria da mensagem do pedido (`${FLUX_ROOT}/shared/slack-directory.md`,
+"Autoria da mensagem do pedido no gate de status"), que define cada caso. Quando suprime o gate, o
+relatório declara `status-reacao: suprimido (pr-propria)`. Gate reduzido a `merged` tem só
+`Adicionar :{emoji}: (merged) (Recomendado)` e `Não reagir`, a forma de "Com veredito conhecido" sem
+`Escolher outro status`. "Atualizar o status da PR na mensagem do pedido?":
 
 *Com veredito conhecido* (o status vem da review da sessão: `approved` para aprovar, `commented` para comentários):
 1. `Adicionar :{emoji}: ({status}) (Recomendado)` — `slack_get_reactions` antes; se a reação já está lá, não adiciona e diz isso; senão `slack_add_reaction`.
@@ -451,7 +458,7 @@ A ferramenta só adiciona: a reação de status anterior fica, e dizer isso na p
 3. `Rascunhar resposta mesmo assim` — cai no fluxo de `responder`.
 4. `Não fazer nada`.
 
-**`JULGAMENTO = nada`** — "Maria Bonita: essa thread não pede sua interação agora. Confirmar?":
+**`JULGAMENTO = nada`** — "Veredito: essa thread não pede sua interação agora. Confirmar?":
 1. `Só documentar e encerrar (Recomendado)`.
 2. `Acompanhar mesmo assim` (entra no watch, caso espere desdobramento).
 3. `Forçar rascunho de resposta`.
