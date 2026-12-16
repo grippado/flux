@@ -19,7 +19,8 @@ acontece.
 
 Todo gate nasce de uma única `GateSpec`, montada pelo elo antes de qualquer chamada ao harness. A
 especificação é o contrato entre quem conhece o estado do trabalho e quem só o apresenta: Claude,
-Codex e o fallback numerado **renderizam a mesma spec**, nunca remontam um menu abreviado próprio.
+Codex, OpenCode e o fallback numerado **renderizam a mesma spec**, nunca remontam um menu abreviado
+próprio.
 
 ```text
 GateSpec {
@@ -49,8 +50,8 @@ GateSpec {
    ou descrição incompatível, não renderizar ação externa: abrir apenas uma spec segura para
    esclarecer o estado ou encerrar sem agir.
 4. Só depois dessa validação o elo escolhe o renderer. O renderer não pode acrescentar, remover,
-   reordenar, resumir ou inferir opções. Uma opção automática da interface do Codex não pertence à
-   `GateSpec` e não entra no rastro do Flux.
+   reordenar, resumir ou inferir opções. Uma opção automática da interface do Codex, ou o campo de
+   resposta livre que o OpenCode acrescenta, não pertence à `GateSpec` e não entra no rastro do Flux.
 
 ### Registrar antes e depois
 
@@ -110,9 +111,10 @@ quando o round-trip estiver comprovado na sessão atual: a pergunta e as opçõe
 escolha dela retorna ao mesmo contexto principal. A mera disponibilidade de uma ferramenta, a
 aceitação técnica da chamada ou uma resposta sem escolha não comprovam esse round-trip.
 
-- Use `AskUserQuestion` (Claude Code, Cursor) ou `request_user_input` (Codex) só quando esse
-  round-trip estiver comprovado. A comprovação e as condições de queda de cada harness vivem em
-  `${FLUX_ROOT}/shared/codex-compat.md`, "Perguntas ao usuário".
+- Use `AskUserQuestion` (Claude Code, Cursor), `request_user_input` (Codex) ou `question`
+  (OpenCode) só quando esse round-trip estiver comprovado. A comprovação e as condições de queda de
+  cada harness vivem em "Perguntas ao usuário" de `${FLUX_ROOT}/shared/codex-compat.md` e de
+  `${FLUX_ROOT}/shared/opencode-compat.md`; no OpenCode, o estado da comprovação mora nesse arquivo.
 - Menu que não cabe na ferramenta, ou chamada recusada: ver "Menu numerado (fallback e
   auto-resolução)", abaixo.
 - O Codex acrescenta sozinho a opção "None of the above" com campo de notas ao menu de
@@ -149,19 +151,23 @@ fato. Por isso a defesa é não fazer a chamada:
 - **Harness sem auto-resolução constatada:** a ordem de sempre vale, e a opção em foco só é escolhida
   por gesto explícito. Constatada auto-resolução num harness, ele passa para a primeira linha, com a
   evidência registrada na tabela abaixo.
+- **Harness com round-trip não comprovado:** veja a cláusula desse harness no Passo 5 de
+  `${FLUX_ROOT}/shared/preflight.md`. A comprovação da pergunta e a medição de auto-resolução acontecem fora de
+  uma run do Flux; só depois de registrar o resultado a linha do harness na tabela abaixo muda.
 
 | harness | linha | evidência |
 |---|---|---|
 | Codex (`HARNESS = codex`) | com auto-resolução | observada em 2026-11-25 (`${FLUX_ROOT}/shared/codex-compat.md`, "Auto-resolução no Codex (incidente de 2026-11-25)") |
 | qualquer sessão que exponha `request_user_input`, inclusive `HARNESS = unknown` | onde ela não pode ser descartada | é a mesma ferramenta do caso acima |
 | Claude Code e Cursor (`AskUserQuestion`) | sem auto-resolução constatada | nenhuma medição registrada até 2026-11-26; o `AskUserQuestion` espera a pessoa confirmar |
+| OpenCode (`question`) | round-trip não comprovado | a tool `question` foi lida no código, não exercitada numa sessão real (`${FLUX_ROOT}/shared/opencode-compat.md`, "Perguntas ao usuário"); se ela resolve sozinha por tempo não foi medido, e a linha muda junto com o registro da comprovação |
 
 Resultado, em qualquer harness: nenhuma opção é escolhida sem gesto humano, nem pelo foco nem pelo
 tempo.
 
 ## Menu numerado (fallback e auto-resolução)
 
-`AskUserQuestion` e `request_user_input` são tools do harness, não uma garantia da linguagem nem da interface. Quando a
+`AskUserQuestion`, `request_user_input` e `question` são tools do harness, não uma garantia da linguagem nem da interface. Quando a
 sessão não oferece o mecanismo, o round-trip não está comprovado ou o harness está na linha de
 auto-resolução, o gate **não desaparece**: muda de forma. O mesmo vale, em qualquer harness, quando o
 menu do gate não cabe na ferramenta (a `GateSpec` validada excede o limite do renderer estruturado)
