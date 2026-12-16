@@ -273,6 +273,29 @@ conhecido não há opção recomendada. A mensagem do pedido é achada pela mesm
 `in_thread_of_pr_post`, mesmo quando o intent não é de réplica em thread. A ferramenta só **adiciona**:
 a reação de status anterior fica, e retirá-la é do usuário, o que deve ser dito na oferta.
 
+**Autoria da mensagem do pedido no gate de status.** Antes de abrir o gate, comparar o autor da mensagem
+do pedido com o usuário autenticado no MCP de Slack, a mesma checagem do `own_post_only`. `approved` e
+`reviewing` são reações de quem revisa a PR de outra pessoa, então não se oferecem na mensagem do próprio
+usuário:
+
+| autor da mensagem do pedido | PR não mergeada | PR mergeada |
+|---|---|---|
+| o próprio usuário | sem gate de status | gate reduzido ao que o estado já sabe: `Adicionar :{emoji}: (merged) (Recomendado)` e `Não reagir`; a opção `Escolher outro status` não aparece |
+| outra pessoa | gate com os quatro status, como acima | gate com os quatro status, como acima |
+| autor sem `user_id` (bot ou app) | certamente não é o usuário: tratar como mensagem de outra pessoa, com os quatro status e as regras de sem veredito e de veredito conhecido, como acima | idem |
+| id do usuário no Slack indisponível | `AskUserQuestion` "A mensagem do pedido é sua?" com `Sim` e `Não`, sem opção recomendada; depois, seguir a linha da resposta | idem |
+
+Mensagem mergeada é fato conhecido, não veredito a escolher: por isso o gate do usuário com a própria
+mensagem tem só `merged` e a saída inócua. O estado da PR vem de `gh pr view <url> --json state,mergedAt`
+(origem declarada no `state` da `GateSpec` do "Segundo GATE" do `flux:reply`).
+
+Com a mensagem do próprio usuário, o aviso aos revisores de que os pontos foram endereçados continua
+sendo o passo 9a do `flux:iterate`, sem mudança. Gate suprimido por ser PR própria **não é omitido em
+silêncio**: o elo declara o token `status-reacao: suprimido (pr-propria)` (registrado em
+`${FLUX_ROOT}/shared/preflight.md`, "Tokens canônicos de `degradacoes:`"). Ele sai no relatório do
+caminho rápido do `flux:reply`, e vai a `degradacoes:` do banner reemitido depois do gate, pela regra
+dessa tabela.
+
 Intent que não casa não é erro: segue o pipeline normal, só com o `PURPOSE_CANAL` como contexto.
 
 ## Efeitos no resto do pipeline
