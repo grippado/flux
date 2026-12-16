@@ -1,5 +1,16 @@
 {
   "latest": {
+    "version": "1.64.0",
+    "tag": "v1.64.0",
+    "published_at": "2026-12-16T18:33:52Z",
+    "html_url": "https://github.com/grippado/flux/releases/tag/v1.64.0",
+    "summary": {
+      "en": "Optional iTerm2 tab color per profile when running a link through the CLI, set by terminal_tab in the manifest and TERMINAL_APP=iterm2.",
+      "pt": "Cor opcional da aba do iTerm2 por perfil ao rodar um elo pelo CLI, definida por terminal_tab no manifesto e TERMINAL_APP=iterm2."
+    },
+    "changelog_source": "tag_message"
+  },
+  "previous": {
     "version": "1.63.0",
     "tag": "v1.63.0",
     "published_at": "2026-12-16T18:11:52Z",
@@ -7,17 +18,6 @@
     "summary": {
       "en": "OpenCode support: install-opencode.sh installs the thirteen verbs as /flux/ commands, and preflight recognizes the harness (opencode value, OpenCode label).",
       "pt": "Suporte ao OpenCode: install-opencode.sh instala os treze verbos como commands /flux/, e o preflight reconhece o harness (valor opencode, rótulo OpenCode)."
-    },
-    "changelog_source": "tag_message"
-  },
-  "previous": {
-    "version": "1.62.0",
-    "tag": "v1.62.0",
-    "published_at": "2026-12-16T18:11:16Z",
-    "html_url": "https://github.com/grippado/flux/releases/tag/v1.62.0",
-    "summary": {
-      "en": "iterate, review and build now write the pending-gate signal (flux-gate/1) when they stop at a human gate, pointing to the shared contract and passing gate_signal to the engine.",
-      "pt": "iterate, review e build passam a gravar o sinal de gate pendente (flux-gate/1) ao parar num gate humano, apontando para o contrato shared e repassando o gate_signal ao motor."
     },
     "changelog_source": "tag_message"
   },
