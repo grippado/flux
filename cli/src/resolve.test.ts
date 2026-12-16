@@ -156,8 +156,8 @@ describe("resolve: FLUX_MANIFEST", () => {
 
   it("resolve o slug pelo workspace_root do manifesto fixado, sem varredura", async () => {
     const ws = join(tmpDir, "ws");
-    makeManifest(ws, ".claude", { name: "pessoal", workspace_root: ws, repos: ["api"] });
-    const repo = makeGitRepo(ws, "api");
+    makeManifest(ws, ".claude", { name: "pessoal", workspace_root: "checkouts", repos: ["api"] });
+    const repo = makeGitRepo(join(ws, "checkouts"), "api");
     const outside = mkdtempSync(join(tmpdir(), "flux-outside-"));
     const emptyRoot = mkdtempSync(join(tmpdir(), "flux-empty-"));
     try {

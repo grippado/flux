@@ -343,7 +343,8 @@ com o reviewer de outro time sem que nada acuse o problema.
   o elo assume um vault sem separação por contexto e usa `vault_root` também como raiz de leitura.
 - `workspace_root` — raiz onde os checkouts dos repos vivem, usada por
   `flux:land` pra resolver checkouts cross-repo. Sem o campo, assume o pai do diretório
-  (`.claude/` ou `.cursor/`) onde o manifesto foi encontrado.
+  (`.claude/` ou `.cursor/`) onde o manifesto foi encontrado. Se o valor for relativo, use
+  esse mesmo pai como base.
 - `linear_org` — org do Linear, usada por `flux:issue` pra montar URLs de ticket
   (`https://linear.app/{linear_org}/issue/...`) e pelo doc apontado em `linear_ops` no roteamento de team.
 - `tracker_repo_map` — opcional. Mapa `{ "<projeto ou time do tracker>": "<slug de repo>" }`, terceira e
@@ -353,7 +354,7 @@ com o reviewer de outro time sem que nada acuse o problema.
 - `repos` — repos conhecidos do contexto (usado por `flux:land` pra resolver targets cross-repo).
 - `alias_cwd` — opcional. Diretório onde as funções geradas por `flux aliases` dão `cd`; sem o campo (ou
   com string vazia), vale `workspace_root`. Aceita `~` e `~/`; caminho relativo resolve contra o diretório
-  do manifesto (`workspace_root` relativo não segue essa regra). Útil quando algo do seu ambiente depende
+  de contexto (o pai de `.claude/` ou `.cursor/`), como `workspace_root`. Útil quando algo do seu ambiente depende
   do diretório de entrada. Só o CLI lê; as skills ignoram. Diretório inexistente ou com caractere de
   controle faz o contexto ser pulado com aviso.
 - `alias_prefix` — opcional. Prefixo das funções de shell geradas por `flux aliases`

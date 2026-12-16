@@ -220,7 +220,7 @@ export function filterManifestsClaimingSlug(slug: string, records: ManifestRecor
     const m = r.manifest;
     if (Array.isArray(m.repos) && (m.repos as string[]).includes(slug)) return true;
     if (m.workspace_root) {
-      const ws = expandHome(m.workspace_root);
+      const ws = resolvePath(r.dir, expandHome(m.workspace_root));
       if (existsSync(join(ws, slug, ".git"))) return true;
     }
     return false;
@@ -230,7 +230,7 @@ export function filterManifestsClaimingSlug(slug: string, records: ManifestRecor
 function anchorFromManifestRecord(record: ManifestRecord, slug: string): string {
   const m = record.manifest;
   if (m.workspace_root) {
-    const ws = expandHome(m.workspace_root);
+    const ws = resolvePath(record.dir, expandHome(m.workspace_root));
     const candidate = join(ws, slug);
     if (existsSync(join(candidate, ".git"))) return candidate;
   }
@@ -385,7 +385,7 @@ export async function resolveContext(opts: {
       try {
         const raw = JSON.parse(readFileSync(nearbyManifest.path, "utf-8")) as FluxManifest;
         if (raw?.workspace_root) {
-          const ws = expandHome(raw.workspace_root);
+          const ws = resolvePath(nearbyManifest.dir, expandHome(raw.workspace_root));
           const candidate = join(ws, slug);
           if (existsSync(join(candidate, ".git"))) {
             anchor = candidate;
@@ -416,7 +416,7 @@ export async function resolveContext(opts: {
 
   const effectiveRepoSlug = repoSlug ?? (existsSync(join(anchor, ".git")) ? basename(anchor) : null);
 
-  const { manifest, path: manifestPath, dir: _manifestDir } = resolveManifestFromCandidates(anchor, warnings);
+  const { manifest, path: manifestPath, dir: manifestDir } = resolveManifestFromCandidates(anchor, warnings);
 
   const { root: fluxRoot, source: fluxRootSource } = resolveFluxRoot();
   if (fluxRootSource === "heuristica-cli") {
@@ -431,7 +431,7 @@ export async function resolveContext(opts: {
   const repoCheckout = effectiveRepoSlug
     ? (() => {
         if (!repoSlug && existsSync(join(anchor, ".git"))) return anchor;
-        const wsRoot = manifest?.workspace_root ? expandHome(manifest.workspace_root) : dirname(manifestPath ?? cwd);
+        const wsRoot = manifest?.workspace_root ? resolvePath(manifestDir ?? cwd, expandHome(manifest.workspace_root)) : dirname(manifestPath ?? cwd);
         const candidates = [join(cwd, effectiveRepoSlug), join(wsRoot, effectiveRepoSlug)];
         return candidates.find((c) => existsSync(join(c, ".git"))) ?? null;
       })()
