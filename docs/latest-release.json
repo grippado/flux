@@ -1,5 +1,16 @@
 {
   "latest": {
+    "version": "1.57.1",
+    "tag": "v1.57.1",
+    "published_at": "2026-12-16T14:33:39Z",
+    "html_url": "https://github.com/grippado/flux/releases/tag/v1.57.1",
+    "summary": {
+      "en": "The mechanical preflight step now passes --repo and keeps the CLI's resolved block, so Codex sessions stop degrading to THIN.",
+      "pt": "O preflight mecânico passa --repo e preserva o bloco resolvido pela CLI, e as sessões no Codex deixam de degradar para THIN."
+    },
+    "changelog_source": "tag_message"
+  },
+  "previous": {
     "version": "1.57.0",
     "tag": "v1.57.0",
     "published_at": "2026-12-16T14:06:02Z",
@@ -7,17 +18,6 @@
     "summary": {
       "en": "flux:land now restacks a whole PR stack in one round when a lower slice changes, validating only the top.",
       "pt": "O flux:land agora propaga o ajuste de um slice pela pilha de PRs inteira numa rodada, validando só o topo."
-    },
-    "changelog_source": "tag_message"
-  },
-  "previous": {
-    "version": "1.56.4",
-    "tag": "v1.56.4",
-    "published_at": "2026-12-16T13:54:34Z",
-    "html_url": "https://github.com/grippado/flux/releases/tag/v1.56.4",
-    "summary": {
-      "en": "Skills, shared contracts and public docs drop personal and team specific prefixes, names and paths; a new CI check keeps them out.",
-      "pt": "Skills, shared e docs públicos deixam de carregar prefixos, nomes e caminhos pessoais ou de time; um check novo no CI impede a volta."
     },
     "changelog_source": "tag_message"
   },
