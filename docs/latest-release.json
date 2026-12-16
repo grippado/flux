@@ -1,5 +1,16 @@
 {
   "latest": {
+    "version": "1.56.3",
+    "tag": "v1.56.3",
+    "published_at": "2026-12-16T13:54:01Z",
+    "html_url": "https://github.com/grippado/flux/releases/tag/v1.56.3",
+    "summary": {
+      "en": "flux now recognizes tickets with prefixes up to 10 letters, like AIPROD-123, without truncating them to IPROD-123.",
+      "pt": "o flux passa a reconhecer tickets com prefixo de até 10 letras, como AIPROD-123, sem recortá-los para IPROD-123."
+    },
+    "changelog_source": "tag_message"
+  },
+  "previous": {
     "version": "1.56.2",
     "tag": "v1.56.2",
     "published_at": "2026-12-11T13:00:51Z",
@@ -7,17 +18,6 @@
     "summary": {
       "en": "🐛 fix(reply): não oferecer status approved ou reviewing na mensagem do próprio usuário (LAB-511)",
       "pt": "🐛 fix(reply): não oferecer status approved ou reviewing na mensagem do próprio usuário (LAB-511)"
-    },
-    "changelog_source": "tag_message"
-  },
-  "previous": {
-    "version": "1.56.1",
-    "tag": "v1.56.1",
-    "published_at": "2026-12-10T03:43:31Z",
-    "html_url": "https://github.com/grippado/flux/releases/tag/v1.56.1",
-    "summary": {
-      "en": "New flux:prospect verb gathers code, sources and sent web links into a pre-briefing that flux:refine inherits.",
-      "pt": "Novo verbo flux:prospect junta código, fontes e links web enviados num pré-briefing que o flux:refine herda."
     },
     "changelog_source": "tag_message"
   },
