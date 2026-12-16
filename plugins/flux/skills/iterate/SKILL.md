@@ -513,6 +513,8 @@ não parecer validado.
 
 Mostre no chat o plano resumido (vereditos + ações de threads abertas e resolvidas por terceiros/unknown + reações + arquivos alterados + mensagem de commit), e abra um GATE (`${FLUX_ROOT}/shared/hitl.md`) (single-select) quando o plano tiver interação no GitHub, commit/push ou outra escrita. Itens resolvidos cuja correção já está presente, ou cuja alegação não procede/ficou obsoleta, não geram escrita e não entram na contagem de respostas; se forem o único trabalho, registre a verificação no board e no relatório sem abrir um gate vazio. **As opções dependem de `IS_OWN_PR`:**
 
+**Gate pendente sem resposta:** se este gate cair no fallback numerado e ninguém responder, vale o contrato de `${FLUX_ROOT}/shared/hitl.md`, seção "Execução headless": gravar o sinal antes de encerrar, sem reescrever o schema aqui. O `kind` é o da opção recomendada (`kind` `github-post` nos dois menus abaixo, porque a recomendada começa postando as réplicas).
+
 **`IS_OWN_PR == true`** (comportamento atual, sem mudança):
 
 - **Header:** `Atualizar PR?`
@@ -553,6 +555,8 @@ claro para escrever *nesta* PR; resposta vaga, condicional ou fora do assunto ca
 ao `no-push`. Confirmado, o fluxo segue como a opção 1 de PR própria (post, commit e push; passos 7 e 8), e `writeGrantedForThirdParty: true`
 vai ao estado: a concessão vale para as rodadas seguintes do **mesmo** watch e nunca atravessa uma
 invocação nova. Nunca inferir o pedido de contexto (um "pode commitar" numa thread não conta).
+  Se o pedido ficar sem resposta, gravar o sinal de gate pendente com
+  `kind` `commit-push` (`${FLUX_ROOT}/shared/hitl.md`, "Execução headless").
 
 **Interação com o gate do passo 2b:**
 - Se o gate resolveu um conflito neste run, o push dele já foi decidido no passo 2b conforme a seção 5 do shared; esta pergunta não o reabre nem o embute na opção 1: mostra o relato como contexto e trata só das threads.
