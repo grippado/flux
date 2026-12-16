@@ -1,5 +1,16 @@
 {
   "latest": {
+    "version": "1.59.0",
+    "tag": "v1.59.0",
+    "published_at": "2026-12-16T18:03:25Z",
+    "html_url": "https://github.com/grippado/flux/releases/tag/v1.59.0",
+    "summary": {
+      "en": "New flux aliases command generates per-context shell shortcuts (arco-flux-review) from your manifests, plus alias_cwd and alias_prefix manifest fields.",
+      "pt": "Novo comando flux aliases gera atalhos de shell por contexto (arco-flux-review) a partir dos manifestos, com os campos alias_cwd e alias_prefix."
+    },
+    "changelog_source": "tag_message"
+  },
+  "previous": {
     "version": "1.58.0",
     "tag": "v1.58.0",
     "published_at": "2026-12-16T18:01:33Z",
@@ -7,17 +18,6 @@
     "summary": {
       "en": "Review paginates all review threads and comments, and withholds approval when collection is incomplete.",
       "pt": "Review pagina threads e comentários integralmente, e bloqueia aprovação quando a coleta está incompleta."
-    },
-    "changelog_source": "tag_message"
-  },
-  "previous": {
-    "version": "1.57.1",
-    "tag": "v1.57.1",
-    "published_at": "2026-12-16T14:33:39Z",
-    "html_url": "https://github.com/grippado/flux/releases/tag/v1.57.1",
-    "summary": {
-      "en": "The mechanical preflight step now passes --repo and keeps the CLI's resolved block, so Codex sessions stop degrading to THIN.",
-      "pt": "O preflight mecânico passa --repo e preserva o bloco resolvido pela CLI, e as sessões no Codex deixam de degradar para THIN."
     },
     "changelog_source": "tag_message"
   },
