@@ -1,5 +1,16 @@
 {
   "latest": {
+    "version": "1.61.0",
+    "tag": "v1.61.0",
+    "published_at": "2026-12-16T18:10:20Z",
+    "html_url": "https://github.com/grippado/flux/releases/tag/v1.61.0",
+    "summary": {
+      "en": "flux:land now relays the iterate's reviewer notice to the PR channel, one question per PR and reviewer group, saving only accepted Slack drafts.",
+      "pt": "o flux:land passa a avisar os revisores no canal de PR, com uma pergunta por PR e grupo, e só salva os rascunhos aceitos."
+    },
+    "changelog_source": "tag_message"
+  },
+  "previous": {
     "version": "1.59.0",
     "tag": "v1.59.0",
     "published_at": "2026-12-16T18:03:25Z",
@@ -7,17 +18,6 @@
     "summary": {
       "en": "New flux aliases command generates per-context shell shortcuts (arco-flux-review) from your manifests, plus alias_cwd and alias_prefix manifest fields.",
       "pt": "Novo comando flux aliases gera atalhos de shell por contexto (arco-flux-review) a partir dos manifestos, com os campos alias_cwd e alias_prefix."
-    },
-    "changelog_source": "tag_message"
-  },
-  "previous": {
-    "version": "1.58.0",
-    "tag": "v1.58.0",
-    "published_at": "2026-12-16T18:01:33Z",
-    "html_url": "https://github.com/grippado/flux/releases/tag/v1.58.0",
-    "summary": {
-      "en": "Review paginates all review threads and comments, and withholds approval when collection is incomplete.",
-      "pt": "Review pagina threads e comentários integralmente, e bloqueia aprovação quando a coleta está incompleta."
     },
     "changelog_source": "tag_message"
   },
