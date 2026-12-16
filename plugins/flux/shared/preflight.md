@@ -63,6 +63,10 @@ localizada.
 Derivados no mesmo passo, para que o bloco `provenance` dos artefatos e o carimbo do banner
 incluam o contexto de execução verificável.
 
+Precedência de `HARNESS`: quando a invocação traz o bloco `PREFLIGHT RESOLVIDO` da CLI, `HARNESS`
+é o `harness:` do bloco, e os marcadores de sessão abaixo não são consultados para o harness (ver
+`step0-cli.md`, Passo 0). Sem bloco, valem os itens abaixo.
+
 **`HARNESS`** — avaliar os marcadores de execução no ambiente do shell desta execução:
 
 1. Se `CODEX_THREAD_ID` estiver presente e não vazio, `HARNESS` é `codex`. O Codex injeta esse
@@ -493,7 +497,7 @@ que o banner precisa ser.
 | `kit nao avaliado` | o casamento daquele kit **dependeria** de `files`/`any_of` — ele não declara `repos`, ou declara e não casou por ele — e não há checkout local para testar. Nunca "casa por arquivo": o que não pôde ser testado não passou nem falhou | idem |
 | `kit origem nao consultada` | o degrau 3 do Passo 1d (irmãos de `${FLUX_ROOT}`) foi barrado pela guarda, porque `FLUX_ROOT` veio dos candidatos 4, 5 ou 6 — sai com a remediação (`kits` no manifesto), nunca sozinho | o **Passo 1d**, e é o único token de kit que sai de lá: afirmar que uma origem não foi consultada não exige ler arquivo nenhum |
 | `fonte L1 por nome` | `holistic_reviewer` do manifesto é apenas um nome (sem arquivo correspondente legível), logo a fonte de instruções não pôde ser resolvida por ele e L1 caiu para o genérico da família — sai com o nome configurado e o path da fonte que de fato rodou | o Passo 3 do preflight, no runtime Codex (`${FLUX_ROOT}/shared/codex-compat.md`) |
-| `harness nao verificavel` | `HARNESS = unknown`: nenhum marcador identifica um único harness depois da precedência (marcadores ausentes ou em conflito) — a linha `carimbo:` exibe `unknown` | o Passo 1a-harness |
+| `harness nao verificavel` | `HARNESS = unknown`: sem o bloco `PREFLIGHT RESOLVIDO`, nenhum marcador identifica um único harness depois da precedência (marcadores ausentes ou em conflito); a linha `carimbo:` exibe `unknown` | o Passo 1a-harness |
 | `transporte mcp` | um canal com dois caminhos (`${FLUX_ROOT}/shared/api-first.md`) foi servido pelo MCP em vez da API — sai com o canal e o motivo em grafia fixa: `transporte mcp (linear: sem token \| token nao autentica \| token mal formatado \| alvo nao enxergado \| canario falhou \| leitura falhou \| opt-out)`. `token mal formatado` substitui `token nao autentica` quando a conferência de "Ler o token" acusa aspas ou espaço em volta do valor. Caminho por API não gera token: é o default, e declarar o default é ruído | o elo que aplicou o contrato (`issue`, `build`, `land`) |
 | `versao ilegivel` | `FLUX_VERSION = unknown`: nenhum dos três manifests (`plugin.json`) existe, ou o primeiro que existe está ilegível ou sem o campo `version` — a linha `carimbo:` exibe `unknown` | o Passo 1a-harness |
 | `chain interrompido` | um elo do chain parou por falha, ou deixou decisão sem resposta, e os elos seguintes **não rodaram** — sai com o elo e o motivo, e acompanha o bloco de estado do chain. Usuário que escolhe a saída inócua de um gate **não** gera este token: é decisão, não interrupção | o `flux:chain` (`${FLUX_ROOT}/shared/chain.md`, "Falha no meio") |
