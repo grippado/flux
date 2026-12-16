@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, realpathSync } from "fs";
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "fs";
 import { join, dirname, basename, resolve as resolvePath } from "path";
 import { homedir } from "os";
 import * as readline from "readline";
@@ -14,6 +14,8 @@ export interface FluxManifest {
   linear_org?: string;
   no_emdash?: boolean;
   repos?: string[];
+  alias_prefix?: string;
+  alias_cwd?: string;
   preferred_harness?: string;
   [key: string]: unknown;
 }
@@ -42,7 +44,8 @@ export interface ManifestRecord {
   manifest: FluxManifest;
 }
 
-function expandHome(p: string): string {
+export function expandHome(p: string): string {
+  if (p === "~") return homedir();
   if (p.startsWith("~/")) return join(homedir(), p.slice(2));
   return p;
 }
@@ -151,16 +154,25 @@ function findCodexPluginMarker(): string | null {
   return null;
 }
 
-function scanForManifests(searchRoots: string[]): ManifestRecord[] {
+export function scanForManifests(searchRoots: string[]): ManifestRecord[] {
   const results: ManifestRecord[] = [];
   const seen = new Set<string>();
-  const SKIP = new Set([
-    ".git", "node_modules", ".cache", ".npm", ".yarn",
+  const SKIP_ANY_DEPTH = new Set([".git", "node_modules", ".cache", ".npm", ".yarn", ".worktrees"]);
+  const SKIP_AT_ROOT = new Set([
     "Library", "Applications", "Pictures", "Movies", "Music", ".Trash", "go", ".local",
   ]);
 
+  const visited = new Map<string, number>();
+
   function scan(dir: string, depth: number): void {
     if (depth > 4) return;
+    let realDir = dir;
+    try {
+      realDir = realpathSync(dir);
+    } catch {}
+    const previousDepth = visited.get(realDir);
+    if (previousDepth !== undefined && previousDepth <= depth) return;
+    visited.set(realDir, depth);
     try {
       for (const configDir of [".claude", ".cursor"]) {
         const manifestPath = join(dir, configDir, "flux-context.json");
@@ -182,9 +194,17 @@ function scanForManifests(searchRoots: string[]): ManifestRecord[] {
       }
       const entries = readdirSync(dir, { withFileTypes: true });
       for (const entry of entries) {
-        if (!entry.isDirectory()) continue;
-        if (SKIP.has(entry.name)) continue;
-        scan(join(dir, entry.name), depth + 1);
+        if (SKIP_ANY_DEPTH.has(entry.name)) continue;
+        if (depth === 0 && SKIP_AT_ROOT.has(entry.name)) continue;
+        const child = join(dir, entry.name);
+        if (entry.isDirectory()) {
+          scan(child, depth + 1);
+          continue;
+        }
+        if (!entry.isSymbolicLink()) continue;
+        try {
+          if (statSync(child).isDirectory()) scan(child, depth + 1);
+        } catch {}
       }
     } catch {}
   }
@@ -200,7 +220,7 @@ export function filterManifestsClaimingSlug(slug: string, records: ManifestRecor
     const m = r.manifest;
     if (Array.isArray(m.repos) && (m.repos as string[]).includes(slug)) return true;
     if (m.workspace_root) {
-      const ws = expandHome(m.workspace_root);
+      const ws = resolvePath(r.dir, expandHome(m.workspace_root));
       if (existsSync(join(ws, slug, ".git"))) return true;
     }
     return false;
@@ -210,7 +230,7 @@ export function filterManifestsClaimingSlug(slug: string, records: ManifestRecor
 function anchorFromManifestRecord(record: ManifestRecord, slug: string): string {
   const m = record.manifest;
   if (m.workspace_root) {
-    const ws = expandHome(m.workspace_root);
+    const ws = resolvePath(record.dir, expandHome(m.workspace_root));
     const candidate = join(ws, slug);
     if (existsSync(join(candidate, ".git"))) return candidate;
   }
@@ -231,11 +251,27 @@ function resolveAnchor(targetArg: string | null, cwd: string, repo: string | nul
   return cwd;
 }
 
+function manifestFromEnv(warnings: string[] | null): { path: string; dir: string } | null {
+  const envPath = process.env["FLUX_MANIFEST"];
+  if (!envPath) return null;
+  const path = resolvePath(expandHome(envPath));
+  try {
+    const raw = JSON.parse(readFileSync(path, "utf-8"));
+    if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+      return { path, dir: dirname(dirname(path)) };
+    }
+    warnings?.push(`FLUX_MANIFEST=${path} não é um objeto JSON: ignorado, procurando a partir do cwd`);
+  } catch (e) {
+    warnings?.push(`FLUX_MANIFEST=${path} inválido ou inexistente (${(e as Error).message}): ignorado, procurando a partir do cwd`);
+  }
+  return null;
+}
+
 function resolveManifestFromCandidates(
   anchor: string,
   warnings: string[]
 ): { manifest: FluxManifest | null; path: string | null; dir: string | null } {
-  const found = findManifestUpward(anchor);
+  const found = manifestFromEnv(warnings) ?? findManifestUpward(anchor);
   if (!found) return { manifest: null, path: null, dir: null };
 
   let raw: unknown;
@@ -344,12 +380,12 @@ export async function resolveContext(opts: {
   if (unresolvedSlug) {
     const slug = unresolvedSlug;
 
-    const nearbyManifest = findManifestUpward(cwd);
+    const nearbyManifest = manifestFromEnv(null) ?? findManifestUpward(cwd);
     if (nearbyManifest) {
       try {
         const raw = JSON.parse(readFileSync(nearbyManifest.path, "utf-8")) as FluxManifest;
         if (raw?.workspace_root) {
-          const ws = expandHome(raw.workspace_root);
+          const ws = resolvePath(nearbyManifest.dir, expandHome(raw.workspace_root));
           const candidate = join(ws, slug);
           if (existsSync(join(candidate, ".git"))) {
             anchor = candidate;
@@ -380,7 +416,7 @@ export async function resolveContext(opts: {
 
   const effectiveRepoSlug = repoSlug ?? (existsSync(join(anchor, ".git")) ? basename(anchor) : null);
 
-  const { manifest, path: manifestPath, dir: _manifestDir } = resolveManifestFromCandidates(anchor, warnings);
+  const { manifest, path: manifestPath, dir: manifestDir } = resolveManifestFromCandidates(anchor, warnings);
 
   const { root: fluxRoot, source: fluxRootSource } = resolveFluxRoot();
   if (fluxRootSource === "heuristica-cli") {
@@ -395,7 +431,7 @@ export async function resolveContext(opts: {
   const repoCheckout = effectiveRepoSlug
     ? (() => {
         if (!repoSlug && existsSync(join(anchor, ".git"))) return anchor;
-        const wsRoot = manifest?.workspace_root ? expandHome(manifest.workspace_root) : dirname(manifestPath ?? cwd);
+        const wsRoot = manifest?.workspace_root ? resolvePath(manifestDir ?? cwd, expandHome(manifest.workspace_root)) : dirname(manifestPath ?? cwd);
         const candidates = [join(cwd, effectiveRepoSlug), join(wsRoot, effectiveRepoSlug)];
         return candidates.find((c) => existsSync(join(c, ".git"))) ?? null;
       })()

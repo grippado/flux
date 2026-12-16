@@ -11,6 +11,7 @@ export const SESSION_REVALIDATION_FIELDS = [
   "adddir_cmd",
   "holistic_verification",
   "capability_level",
+  "slack_capability",
 ] as const;
 
 export const GENERIC_HOLISTIC_FORMS = ["flux:pr-reviewer", "flux-pr-reviewer", "pr-reviewer"] as const;
@@ -44,6 +45,7 @@ export const VERB_REQUIREMENTS: Record<string, VerbRequirements> = {
     hard: [
       { type: "file", name: "shared/review-legend.md" },
       { type: "file", name: "shared/review-artifact-template.md" },
+      { type: "file", name: "shared/board-template.md" },
       { type: "file", name: "shared/flux-context.md" },
       { type: "bin", name: "git" },
     ],
@@ -59,7 +61,11 @@ export const VERB_REQUIREMENTS: Record<string, VerbRequirements> = {
       { type: "file", name: "shared/review-legend.md" },
       { type: "bin", name: "git" },
     ],
-    soft: [{ type: "bin", name: "gh" }],
+    soft: [
+      { type: "bin", name: "gh" },
+      { type: "vault", name: "vault" },
+      { type: "file", name: "shared/board-template.md" },
+    ],
   },
   iterate: {
     hard: [
@@ -104,6 +110,18 @@ export interface HolisticResolution {
   generic_forms: string[];
 }
 
+export type SlackDirectoryStatus = "ok" | "absent" | "invalid" | "undeclared";
+
+export interface SlackChannelIntent {
+  channel: string;
+  intents: string[];
+}
+
+export interface SlackPreflight {
+  directory_status: SlackDirectoryStatus;
+  channels_with_intent: SlackChannelIntent[];
+}
+
 export interface PreflightResult {
   schema_version: string;
   status: "ok" | "degraded" | "abort";
@@ -125,6 +143,7 @@ export interface PreflightResult {
   lenses: ResolvedContext["lenses"];
   requirements: { hard: RequirementResult[]; soft: RequirementResult[] };
   degradations: string[];
+  slack: SlackPreflight;
   session_revalidation_required: string[];
   warnings: string[];
 }
@@ -230,6 +249,55 @@ export function resolveHolisticFromDisk(opts: {
     }
   }
   return { candidate: GENERIC_HOLISTIC_FORMS[0], source: "generico", generic_forms: [...GENERIC_HOLISTIC_FORMS] };
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+function isSlackSlug(value: string): boolean {
+  return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
+}
+
+export function resolveSlackPreflight(opts: {
+  manifest: FluxManifest | null;
+  manifestPath: string | null;
+}): SlackPreflight {
+  const declared = opts.manifest?.["slack_directory"];
+  if (typeof declared !== "string" || !declared.trim() || !opts.manifestPath) {
+    return { directory_status: "undeclared", channels_with_intent: [] };
+  }
+  const trimmed = declared.trim();
+  const path = trimmed.startsWith("~/")
+    ? expandHome(trimmed)
+    : resolvePath(dirname(opts.manifestPath), trimmed);
+  if (!existsSync(path)) return { directory_status: "absent", channels_with_intent: [] };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(path, "utf-8"));
+  } catch {
+    return { directory_status: "invalid", channels_with_intent: [] };
+  }
+  if (!isPlainObject(parsed) || parsed["version"] !== 1) {
+    return { directory_status: "invalid", channels_with_intent: [] };
+  }
+  const channels_with_intent: SlackChannelIntent[] = [];
+  for (const section of ["channels", "groups"]) {
+    const entries = parsed[section];
+    if (!isPlainObject(entries)) continue;
+    for (const [channel, entry] of Object.entries(entries)) {
+      if (!isSlackSlug(channel)) {
+        return { directory_status: "invalid", channels_with_intent: [] };
+      }
+      if (!isPlainObject(entry) || !isPlainObject(entry["intents"])) continue;
+      const intents = Object.keys(entry["intents"]);
+      if (intents.some((intent) => !isSlackSlug(intent))) {
+        return { directory_status: "invalid", channels_with_intent: [] };
+      }
+      if (intents.length > 0) channels_with_intent.push({ channel, intents });
+    }
+  }
+  return { directory_status: "ok", channels_with_intent };
 }
 
 function checkRequirement(
@@ -379,6 +447,7 @@ export async function runPreflight(opts: {
     lenses: ctx.lenses,
     requirements: { hard, soft },
     degradations,
+    slack: resolveSlackPreflight({ manifest, manifestPath: ctx.manifest_path }),
     session_revalidation_required: aborted ? [] : [...SESSION_REVALIDATION_FIELDS],
     warnings: ctx.warnings,
   };

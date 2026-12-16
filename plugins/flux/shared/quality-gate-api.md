@@ -14,7 +14,7 @@
 Gate externo é dado consultável, não adivinhação. Quando o CI falha num quality gate do SonarCloud
 ou SonarQube, a action só loga o resultado agregado — `FAILED` — sem nomear a condição que reprovou.
 Deduzir a causa a partir desse log é trabalho de chute: um chute pode custar um SHA inteiro de
-commits equivocados. O caso real que originou este shared: num projeto `OlaIsaac_arco-ai-plugins`,
+commits equivocados. O caso real que originou este shared, ilustrativo: num projeto privado de plugins,
 dois pushes tentando corrigir cobertura enquanto a condição que reprovava era de vulnerabilidade em
 arquivo de CI. Sem a API, a causa nunca apareceria no log.
 
@@ -34,8 +34,8 @@ O `flux-context.json` pode declarar o bloco abaixo (todos os campos são opciona
 "quality_gate": {
   "provider": "sonarcloud",
   "host": "https://sonarcloud.io",
-  "org": "olaisaac",
-  "project_key_template": "OlaIsaac_{repo}",
+  "org": "acme",
+  "project_key_template": "Acme_{repo}",
   "token_env": "SONAR_TOKEN",
   "secrets_file": "~/.secrets"
 }
@@ -48,7 +48,7 @@ O `flux-context.json` pode declarar o bloco abaixo (todos os campos são opciona
 | `org` | ausente | Organização do SonarCloud (parâmetro `organization=`). Ignorado para SonarQube. |
 | `project_key_template` | ausente | Template com `{repo}` substituído pelo slug do repo, como `specialists_root` já faz. Ausente = sem chave de projeto = sem consulta. |
 | `token_env` | `SONAR_TOKEN` | Nome da variável de ambiente com o token. |
-| `secrets_file` | `~/.secrets` | Arquivo de secrets no formato `KEY=value`, sem `export`, uma chave por linha, comentários com `#`. |
+| `secrets_file` | `~/.secrets` | Arquivo de secrets lido quando a variável não está no ambiente. Formato aceito em `${FLUX_ROOT}/shared/api-first.md`, seção "Ler o token". |
 
 Quando qualquer campo indispensável estiver ausente (sem `provider`, sem `project_key_template` ou
 sem token encontrado), cair em **degradação declarada** (ver seção abaixo).
@@ -56,12 +56,10 @@ sem token encontrado), cair em **degradação declarada** (ver seção abaixo).
 ## Resolução do token — nunca ecoar, nunca gravar
 
 A sessão de um subagente não herda variáveis de ambiente carregadas interativamente no shell do
-usuário. Ler a chave diretamente do arquivo de secrets, assim (substituindo `SONAR_TOKEN` pelo
-valor de `token_env` quando configurado diferente):
-
-```bash
-TOKEN=$(grep -E '^SONAR_TOKEN=' ~/.secrets | cut -d= -f2-)
-```
+usuário. Por isso a leitura cai no arquivo de secrets quando a variável não está no ambiente, pela
+receita única de `${FLUX_ROOT}/shared/api-first.md`, seção "Ler o token", com `TOKEN_VAR` = `token_env`
+(default `SONAR_TOKEN`) e `SECRETS_FILE` = `secrets_file` deste bloco. A mesma seção diz o que fazer
+com autenticação recusada e com token exposto durante a sessão.
 
 Regras de segurança, sem exceção:
 
@@ -91,7 +89,7 @@ Resolver o `PROJECT_KEY` aplicando `{repo}` no `project_key_template` (mesmo mec
 `specialists_root`). Codificar o nome da branch para URL:
 
 ```bash
-PROJECT_KEY="OlaIsaac_${REPO_SLUG}"          # ou conforme project_key_template
+PROJECT_KEY="Acme_${REPO_SLUG}"              # ou conforme project_key_template
 BRANCH_ENC=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.stdin.read().strip()))' <<< "$BRANCH")
 
 curl -s \
@@ -188,8 +186,8 @@ por código e trata como pendência humana.
 
 ## Armadilhas documentadas (caso real, 2026-08-05)
 
-**Armadilha 1 — Fix de cobertura que introduz vulnerabilidades de Actions.** No projeto
-`OlaIsaac_arco-ai-plugins`, branch `gripp-w-claude/aiprod-609-guardrail-push-main`: para satisfazer
+**Armadilha 1 — Fix de cobertura que introduz vulnerabilidades de Actions.** Num projeto
+privado de plugins, numa branch que adicionava um guardrail de push na `main`: para satisfazer
 o gate de cobertura, foi adicionado um step de CI no workflow do GitHub Actions. Esse step introduziu
 duas vulnerabilidades detectadas pelo Sonar:
 

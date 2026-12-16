@@ -7,7 +7,7 @@ const SKILLS_DIR = join(import.meta.dir, "..", "..", "plugins", "flux", "skills"
 
 const ADOPTERS: Record<string, string[]> = {
   iterate: ["commit-push", "github-post"],
-  review: ["commit-push", "github-post", "issue-write"],
+  review: ["commit-push", "github-post", "issue-write", "slack-write"],
   build: ["pr-open"],
 };
 

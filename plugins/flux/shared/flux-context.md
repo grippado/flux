@@ -52,9 +52,46 @@ fonte barata é o índice, quando ele existe e está fresco (`${FLUX_ROOT}/share
 `manifests`); sem índice, a varredura:
 
 ```bash
-find "$HOME" -maxdepth 4 -type f \
-  \( -path '*/.claude/flux-context.json' -o -path '*/.cursor/flux-context.json' \) 2>/dev/null
+find -L "$HOME" -maxdepth 6 \
+  \( -name .git -o -name node_modules -o -name .cache -o -name .npm -o -name .yarn -o -name .worktrees \
+     -o -path "$HOME/Library" -o -path "$HOME/Applications" -o -path "$HOME/Pictures" \
+     -o -path "$HOME/Movies" -o -path "$HOME/Music" -o -path "$HOME/.Trash" \
+     -o -path "$HOME/go" -o -path "$HOME/.local" \) -prune -o \
+  -type f \( -path '*/.claude/flux-context.json' -o -path '*/.cursor/flux-context.json' \) -print 2>/dev/null |
+  while IFS= read -r m; do
+    r=$(readlink -f "$m" 2>/dev/null); [ -n "$r" ] || r=$m
+    printf '%s\t%s\n' "$r" "$m"
+  done |
+  awk -F '\t' '!seen[$1]++ { print $2 }'
 ```
+
+Esta é a **varredura canônica de manifestos**: quem precisa descobrir manifestos na máquina (o
+`${FLUX_CMD}map`, o índice) aponta para ela, não a reescreve. Quatro propriedades não são opcionais:
+
+- **Segue symlink (`-L`).** É comum o `.claude/` de um workspace, ou o próprio diretório do workspace,
+  ser um symlink para dentro de um repositório de dotfiles. Sem `-L` o `find` não desce nele, o
+  manifesto não aparece, e o elo cai em perfil genérico com o manifesto certo a um symlink de
+  distância. Com `-L`, `-maxdepth` conta pelo caminho percorrido, não pelo destino, e um ciclo de
+  symlink só produz o aviso de loop do `find`, que o `2>/dev/null` descarta.
+- **Dedup por caminho real.** O mesmo manifesto alcançado por dois caminhos é **um** candidato, não
+  dois: a chave é o `readlink -f`, e o caminho emitido é o primeiro em que ele foi achado. Sem isso,
+  um manifesto só reivindica o slug duas vezes e o passo abaixo pergunta ao usuário entre ele e ele
+  mesmo. É o mesmo critério da CLI (`scanForManifests`, em `cli/src/resolve.ts`). **Sem
+  `readlink -f`** (sistema antigo, ou o comando falhou), a chave cai para o próprio caminho
+  percorrido: a varredura deixa de deduplicar e erra para o lado seguro, uma pergunta a mais ao
+  usuário, nunca a fusão de manifestos distintos numa chave vazia.
+- **Poda dos diretórios pesados, em dois grupos.** Os genéricos (`.git`, `node_modules`, `.cache`,
+  `.npm`, `.yarn`) são podados em qualquer nível, por `-name`. Os diretórios do sistema do usuário
+  (`Library`, `Applications`, `Pictures`, `Movies`, `Music`, `.Trash`, `go`, `.local`) são podados
+  **só no topo do `$HOME`**, por `-path "$HOME/<nome>"`: podá-los por nome em qualquer nível esconderia
+  um repositório legítimo chamado `go` (`~/www/go/.claude/`) ou um manifesto sob um `.local` aninhado
+  (`~/x/.local/y/.claude/`). Com `-L`, o `-path` casa o caminho percorrido, não o destino do symlink.
+  Os dois grupos são os mesmos que a CLI pula (o segundo só quando o diretório-pai é a raiz da
+  varredura), e `scripts/check-prune-parity.sh` falha o CI quando divergem. Seguir symlink sem podar
+  transforma a varredura numa descida por caches e bibliotecas do sistema.
+- **Profundidade igual à da CLI.** `-maxdepth 6` conta o próprio arquivo: o manifesto de um diretório
+  até quatro níveis abaixo do `$HOME` (`<dir>/.claude/flux-context.json`), que é exatamente o alcance
+  do `scanForManifests`.
 
 Um manifesto **reivindica** o slug quando ele aparece no campo `repos`, ou quando existe
 `<workspace_root>/<slug>/.git`. Então:
@@ -95,6 +132,13 @@ argumento lê a working tree do `cwd`, e aí o `cwd` **é** o alvo).
 
 **4. Nada disso achou manifesto** → perfil genérico.
 
+**`FLUX_MANIFEST` (só o CLI lê).** Quando a variável de ambiente `FLUX_MANIFEST` aponta para um
+manifesto existente e com JSON válido, o `flux resolve` usa esse manifesto em vez de subir a árvore a
+partir da âncora; o diretório do contexto é o pai do `.claude/` (ou `.cursor/`) que o contém. Valor
+inexistente ou inválido gera aviso e cai na busca normal. As funções geradas por `flux aliases` a
+exportam, para o contexto não se perder quando o diretório de entrada fica fora da árvore do manifesto.
+As skills não leem a variável.
+
 ### Ordem obrigatória: parse do alvo antes da resolução de contexto
 
 Ancorar no alvo só é possível se o alvo já foi lido. Todo elo segue esta ordem, e não outra:
@@ -126,7 +170,7 @@ com o reviewer de outro time sem que nada acuse o problema.
   auditável:
 
   ```
-  perfil: arco (âncora: alvo ~/code/acme/api-gateway) · nivel: FULL · ...
+  perfil: acme (âncora: alvo ~/code/acme/api-gateway) · nivel: FULL · ...
   ```
 
 ### Campos
@@ -139,6 +183,7 @@ com o reviewer de outro time sem que nada acuse o problema.
   "answerer": "acme-pr-answerer",
   "slack_prospector": "acme-slack-prospector",
   "slack_answerer": "acme-slack-answerer",
+  "slack_directory": "slack-directory.json",
   "specialists_root": "~/agents/acme/{repo}/repo-owner.md",
   "specialists_spec": "~/agents/acme/AGENT_SPEC.md",
   "specialists_repo": "acme/agent-suites",
@@ -152,6 +197,8 @@ com o reviewer de outro time sem que nada acuse o problema.
   "tracker_repo_map": { "Payments": "payments", "Platform": "api-gateway" },
   "linear_ops": "~/code/acme/plugins/core/shared/LINEAR-OPS.md",
   "linear_token_env": "LINEAR_API_KEY",
+  "launcher_run_env": "ACME_RUN_ID",
+  "launcher_run_key": "acme_run_id",
   "repos": ["api-gateway", "web-monorepo", "notifications", "payments", "..."],
   "exec_command": "workflow",
   "scope_escalation": "/sdd — hub de refinamento em ~/code/acme/technical-refining",
@@ -180,8 +227,8 @@ com o reviewer de outro time sem que nada acuse o problema.
   "quality_gate": {
     "provider": "sonarcloud",
     "host": "https://sonarcloud.io",
-    "org": "olaisaac",
-    "project_key_template": "OlaIsaac_{repo}",
+    "org": "acme",
+    "project_key_template": "Acme_{repo}",
     "token_env": "SONAR_TOKEN",
     "secrets_file": "~/.secrets"
   }
@@ -196,6 +243,11 @@ com o reviewer de outro time sem que nada acuse o problema.
 - `slack_prospector` / `slack_answerer` — agentes que o `flux:reply` usa (colher contexto do codebase,
   redigir a réplica). Opcionais; sem eles, o `flux:reply` cai em `general-purpose` e declara a perda
   no banner de perfil.
+- `slack_directory` — caminho do arquivo de alias de pessoas e canais do Slack, relativo ao diretório do
+  manifesto (ou `~/`). O `flux:reply` o usa para resolver "falar com o fulano no canal X" sem o usuário
+  colar permalink. Formato e regra de resolução em `${FLUX_ROOT}/shared/slack-directory.md`. Opcional:
+  sem ele, o `flux:reply` segue exigindo o permalink e declara a perda no banner. O `flux:equip
+  --slack-directory` cria o esqueleto.
 - `specialists_root` — template de path (com `{repo}`) para achar o orquestrador de specialists.
   Ver `${FLUX_ROOT}/shared/review-agents.md` passo 1. É também o **degrau 2** da cascata de destino de
   escrita (`${FLUX_ROOT}/shared/write-destination.md`) — e lá, como o destino de escrita é sempre um
@@ -229,6 +281,12 @@ com o reviewer de outro time sem que nada acuse o problema.
 - `linear_ops` — path de um doc que descreve a **mecânica** de criação no Linear do time (cache de
   team/project, routing, labels). Consumido pelo `flux:issue` no Step 6. Opcional: sem ele, o
   `flux:issue` resolve team/project pelos MCP tools e confirma com o usuário antes de criar.
+- `launcher_run_env` e `launcher_run_key` — opcionais, sempre em par. Quando a sessão é aberta por um
+  lançador próprio que exporta o id da run para o shell, `launcher_run_env` é o **nome da variável**
+  e `launcher_run_key` é a chave com que esse id entra em cada linha de `provenance.runs` do board
+  (`board-template.md`). O valor só é gravado se casar com `^[A-Za-z0-9._-]{1,64}$`; a chave, com
+  `^[a-z][a-z0-9_]{0,39}$`. Sem o par, nenhum id de lançador é gravado. Ver o Passo 1a-run de
+  `${FLUX_ROOT}/shared/preflight.md`.
 - `linear_token_env` — **nome da variável** (não o valor) que guarda o token da API do Linear, usado
   pelo contrato de transporte `${FLUX_ROOT}/shared/api-first.md` (escrita no `flux:issue`, leitura no
   `flux:build` e no `flux:land`) para decidir entre a API GraphQL e o MCP. Default `LINEAR_API_KEY`.
@@ -242,9 +300,9 @@ com o reviewer de outro time sem que nada acuse o problema.
   Ausente → `LINEAR_API_KEY`; não existindo essa variável, o degrau 1 abre o gate de token ausente de
   `${FLUX_ROOT}/shared/api-first.md`, que pergunta e nunca cai em MCP em silêncio. Não é falha: é o
   caminho default de quem nunca configurou chave.
-- `secrets_file` — arquivo de secrets da máquina, no formato `KEY=value` (sem `export`, uma chave por
-  linha, comentários com `#`), consultado quando a variável nomeada por um campo `*_token_env` não
-  está no ambiente. Default `~/.secrets`. Existe porque **a sessão de um subagente não herda o que foi
+- `secrets_file` — arquivo de secrets da máquina (formato aceito e receita de leitura em
+  `${FLUX_ROOT}/shared/api-first.md`, seção "Ler o token"), consultado quando a variável nomeada por
+  um campo `*_token_env` não está no ambiente. Default `~/.secrets`. Existe porque **a sessão de um subagente não herda o que foi
   exportado interativamente no shell do usuário**: sem ler o arquivo, todo elo que roda em fan-out
   concluiria "sem token" numa máquina que tem token. O bloco `quality_gate` aceita um `secrets_file`
   próprio, que **vence** este para aquele bloco — um cofre separado para o token do gate externo é
@@ -284,8 +342,9 @@ com o reviewer de outro time sem que nada acuse o problema.
   `<vault_root>/<vault_context>` acerta por coincidência até o dia em que os dois divergem. Ausente →
   o elo assume um vault sem separação por contexto e usa `vault_root` também como raiz de leitura.
 - `workspace_root` — raiz onde os checkouts dos repos vivem, usada por
-  `flux:land` pra resolver checkouts cross-repo. Sem o campo, assume o diretório pai do `.claude/`
-  onde o manifesto foi encontrado.
+  `flux:land` pra resolver checkouts cross-repo. Sem o campo, assume o pai do diretório
+  (`.claude/` ou `.cursor/`) onde o manifesto foi encontrado. Se o valor for relativo, use
+  esse mesmo pai como base.
 - `linear_org` — org do Linear, usada por `flux:issue` pra montar URLs de ticket
   (`https://linear.app/{linear_org}/issue/...`) e pelo doc apontado em `linear_ops` no roteamento de team.
 - `tracker_repo_map` — opcional. Mapa `{ "<projeto ou time do tracker>": "<slug de repo>" }`, terceira e
@@ -293,6 +352,16 @@ com o reviewer de outro time sem que nada acuse o problema.
   slug. **Sem o campo a fonte simplesmente não existe**: adivinhar repo a partir de nome de time é
   como o elo acaba rodando no contexto errado com aparência de acerto.
 - `repos` — repos conhecidos do contexto (usado por `flux:land` pra resolver targets cross-repo).
+- `alias_cwd` — opcional. Diretório onde as funções geradas por `flux aliases` dão `cd`; sem o campo (ou
+  com string vazia), vale `workspace_root`. Aceita `~` e `~/`; caminho relativo resolve contra o diretório
+  de contexto (o pai de `.claude/` ou `.cursor/`), como `workspace_root`. Útil quando algo do seu ambiente depende
+  do diretório de entrada. Só o CLI lê; as skills ignoram. Diretório inexistente ou com caractere de
+  controle faz o contexto ser pulado com aviso.
+- `alias_prefix` — opcional. Prefixo das funções de shell geradas por `flux aliases`
+  (`<alias_prefix>-flux-<verbo>`). Sem o campo (ou com string vazia), vale `name`. Só o CLI lê; as skills
+  ignoram. Só `[A-Za-z0-9_-]` entra no nome da função: cada sequência de caracteres inválidos vira um
+  único `-` e `-` nas pontas é aparado. Prefixo sem nenhum caractere válido faz o contexto ser pulado
+  com aviso.
 - `exec_command` — nome do comando **nativo de execução** dos repos deste contexto, usado pelo `flux:build`
   pra descobrir o motor (`<repo>/.claude/commands/<exec_command>.md`). Default: `workflow`.
 - `exec_fallback` — comando de implementação usado pelo `flux:build` quando o repo não tem motor
@@ -398,7 +467,7 @@ com o reviewer de outro time sem que nada acuse o problema.
     `specialists_root` já faz. **Ausente = sem chave de projeto = sem consulta.**
   - `token_env`: nome da variável com o token. Default `SONAR_TOKEN`.
   - `secrets_file`: arquivo de secrets a ler quando a variável não estiver no ambiente.
-    Default `~/.secrets`. Formato `KEY=value`, sem `export`, uma chave por linha.
+    Default `~/.secrets`. Formato em `${FLUX_ROOT}/shared/api-first.md`, seção "Ler o token".
 
 ## Perfil genérico (sem manifesto)
 
@@ -411,7 +480,9 @@ Quando nenhum `flux-context.json` é encontrado, o comando cai no default univer
 - `doc_reviewer` = o mesmo genérico, em modo doc.
 - `answerer` = o próprio `flux:iterate --dry` sem agente dedicado.
 - `specialists_root` = override local do repo: `<repo-checkout>/.claude/agents/reviewer.md` ou
-  `<repo-checkout>/.claude/agents/review/*.md`. Sem isso → só holístico (fallback gracioso).
+  `<repo-checkout>/.claude/agents/review/*.md`, e depois `<repo-checkout>/.cursor/agents/reviewer.md`
+  ou `<repo-checkout>/.cursor/agents/review/*.md`, na mesma ordem `.claude/` antes de `.cursor/` do
+  override do preflight (Passo 3). Sem isso → só holístico (fallback gracioso).
 - `kits_root` = ausente; a cascata de destino cai no degrau que pergunta.
 - `kits` = ausente; a descoberta de kits sobra com os irmãos de `${FLUX_ROOT}` (Passo 1d do preflight),
   que é justamente o caminho de quem instalou um kit como plugin sem declarar manifesto nenhum. Não
@@ -430,6 +501,7 @@ Quando nenhum `flux-context.json` é encontrado, o comando cai no default univer
 - `mcp` = ausente; cada elo com integração externa descobre a capacidade na sessão e degrada
   declarando a perda quando não achar (o `flux:reply` sem canal Slack aborta; o modo doc do
   `flux:review`/`flux:peek` aborta só naquele alvo).
+- `launcher_run_env` / `launcher_run_key` = ausentes; nenhum id de lançador vai ao board.
 - `linear_token_env` = `LINEAR_API_KEY`; `secrets_file` = `~/.secrets`. Sem a variável no ambiente e
   sem a linha no arquivo, o gate de token ausente de `${FLUX_ROOT}/shared/api-first.md` (issue, build, land) abre, e o desfecho
   vai ao banner.
