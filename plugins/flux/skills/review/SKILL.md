@@ -58,7 +58,7 @@ nome do elo na primeira linha usa `${FLUX_CMD}` já substituído (`/flux:review`
 
 ## Step 0-cli: atalho mecânico (tentar primeiro)
 
-Seguir `${FLUX_ROOT}/shared/step0-cli.md`: tentar `flux preflight review [alvo] --json` antes de
+Seguir `${FLUX_ROOT}/shared/step0-cli.md`: tentar `flux preflight review [alvo] [--repo <slug>] --json` antes de
 qualquer resolução agentica. JSON válido resolve o Step 0-preflight e o Step 0-context abaixo —
 revalidar só o que `session_revalidation_required` lista, e usar `flux gather pr <n> --threads --json`
 na coleta do pipeline `pr` (`--threads` traz review threads + issue comments, insumo obrigatório
@@ -271,7 +271,7 @@ git diff main..HEAD
 git diff main..HEAD --stat
 ```
 
-Extrair ticket Linear do título da PR ou nome da branch (regex `[A-Z]{2,5}-\d+`).
+Extrair ticket Linear do título da PR ou nome da branch (regex `\b[A-Z]{2,10}-\d+\b`).
 
 Se tiver checkout local do repo alvo, também leia:
 
@@ -513,7 +513,7 @@ A review **não tem nota própria**: é a seção `## 🔎 Review · PR #N` do b
 rodada por execução, sem apagar as anteriores (heading e níveis no `review-artifact-template.md`). Sem board resolvido,
 nasce um, **perfil review** do template: `<VAULT_ROOT>/0-inbox/YYYY-MM-DD-HHMM-flux-review-pr<N>-<repo-slug>.md`
 (sem PR: `flux-review-<repo-slug>-<branch-slug>.md`, com a `case_key` `branch:<owner>/<repo>@<branch>`), `type: pr-review`, com `repo`, `pr_number`,
-`context`, `pending_organize: true` e `case_keys` no frontmatter: é o sinal com que o `/organize`
+`context`, `pending_organize: true` e `case_keys` no frontmatter: é o sinal com que a triagem do vault
 roteia a nota.
 
 ### 6. Renderizar template e gravar
