@@ -1,5 +1,16 @@
 {
   "latest": {
+    "version": "1.56.4",
+    "tag": "v1.56.4",
+    "published_at": "2026-12-16T13:54:34Z",
+    "html_url": "https://github.com/grippado/flux/releases/tag/v1.56.4",
+    "summary": {
+      "en": "Skills, shared contracts and public docs drop personal and team specific prefixes, names and paths; a new CI check keeps them out.",
+      "pt": "Skills, shared e docs públicos deixam de carregar prefixos, nomes e caminhos pessoais ou de time; um check novo no CI impede a volta."
+    },
+    "changelog_source": "tag_message"
+  },
+  "previous": {
     "version": "1.56.3",
     "tag": "v1.56.3",
     "published_at": "2026-12-16T13:54:01Z",
@@ -7,17 +18,6 @@
     "summary": {
       "en": "flux now recognizes tickets with prefixes up to 10 letters, like AIPROD-123, without truncating them to IPROD-123.",
       "pt": "o flux passa a reconhecer tickets com prefixo de até 10 letras, como AIPROD-123, sem recortá-los para IPROD-123."
-    },
-    "changelog_source": "tag_message"
-  },
-  "previous": {
-    "version": "1.56.2",
-    "tag": "v1.56.2",
-    "published_at": "2026-12-11T13:00:51Z",
-    "html_url": "https://github.com/grippado/flux/releases/tag/v1.56.2",
-    "summary": {
-      "en": "🐛 fix(reply): não oferecer status approved ou reviewing na mensagem do próprio usuário (LAB-511)",
-      "pt": "🐛 fix(reply): não oferecer status approved ou reviewing na mensagem do próprio usuário (LAB-511)"
     },
     "changelog_source": "tag_message"
   },
