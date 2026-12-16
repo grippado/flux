@@ -5,17 +5,37 @@
 > contrato dos dois documentos continua normativo: este shared só muda **quem** executa a parte
 > determinística, nunca o que ela significa.
 
+## Passo 0 — ler o bloco da invocação
+
+Se a mensagem que invocou o elo traz o bloco `--- PREFLIGHT RESOLVIDO (flux-cli ...) ---` (o
+`flux <verbo>` o prepende ao comando), ele foi resolvido pela CLI **antes** da sessão, com o repo e o
+harness já conhecidos. Guardar dele, como fatos: `perfil`, `manifesto`, `ancora`, `flux_root`,
+`flux_root_source`, `exec_command`, `exec_fallback`, `lentes` (`l2_paths`, `l3_paths`), `avisos`,
+`harness`, `harness_source`, `run_id`, `run_stage`, `run_root` e `gate_signal`. Guardar também o slug da linha de invocação (`--repo <slug>`), que
+a CLI acrescenta sempre que resolveu o repo.
+
+Sem o bloco (execução direta, sem CLI), este passo não faz nada e o Passo único segue como antes.
+
 ## Passo único — tentar o CLI
 
 ```bash
-flux preflight <VERBO> [ALVO] --json 2>/dev/null
+flux preflight <VERBO> [ALVO] [--repo <slug>] --json 2>/dev/null
 ```
+
+**Passar `--repo <slug>` sempre que a invocação o trouxer.** Sem ele o CLI não sabe de qual repo se
+trata: ancora no cwd, pode tomar o próprio alvo (`87`) por slug, e devolve `exec_fallback: null`,
+lentes vazias e `capability_level_hint: THIN`, uma resolução mais pobre que a do bloco.
+
+**O bloco vence o JSON.** Com bloco, o `flux preflight` só complementa o que o bloco não traz
+(`holistic`, `kit_roots`, `degradations[]`, `capability_level_hint`, `requirements`). Em campo que os
+dois trazem, valem os valores do bloco, e uma divergência não é refeita por tool call. Isso inclui
+`harness`: o bloco o declara, então `HARNESS` vem dele e não da derivação do `preflight.md §1a-harness`.
 
 **A raiz do verbo vai junto quando a sessão a conhece.** Se `FLUX_HOME` não está definido e a
 sessão sabe onde está o arquivo do verbo (o `Base directory for this skill` do OpenCode, ou o path
 do `SKILL.md` lido), derivar a raiz pelo candidato 5 da cascata de `FLUX_ROOT` do
 `${FLUX_ROOT}/shared/preflight.md` (dois níveis acima do `SKILL.md`, com `readlink -f`) e chamar
-`FLUX_HOME=<raiz derivada> flux preflight <VERBO> [ALVO] --json`. Sem isso, a heurística da CLI
+`FLUX_HOME=<raiz derivada> flux preflight <VERBO> [ALVO] [--repo <slug>] --json`. Sem isso, a heurística da CLI
 (`flux_root_source: "heuristica-cli"`) escolhe a instalação de maior versão que encontrar na
 máquina, que pode ser outra cópia da família, e o elo roda contratos que não são os dele. Pelo mesmo
 motivo, um JSON com `flux_root_source: "heuristica-cli"` cujo `flux_root` difere da raiz derivada
@@ -49,7 +69,9 @@ mensagem já montada.
   `${FLUX_ROOT}/shared/preflight.md`, seção `1a-harness`. Obter `FLUX_VERSION` pela cascata de
   manifestos definida ali. Derivar `HARNESS_LABEL` da tabela desse mesmo passo após resolver
   `HARNESS`; não passar o valor cru
-  de `HARNESS` onde o texto público espera o label legível.
+  de `HARNESS` onde o texto público espera o label legível. Precedência: com o bloco
+  `PREFLIGHT RESOLVIDO` na invocação, `HARNESS` é o `harness:` dele (Passo 0); sem bloco, vale a
+  regra do §1a-harness.
 - `gate_signal` **também não vem no JSON** de `flux preflight`: a CLI sorteia o caminho por execução (também com
   `--dry`; o diretório só é criado ao lançar o harness) e o entrega **somente** no bloco `--- PREFLIGHT RESOLVIDO ---` da mensagem que
   invocou o elo (como `run_id`, `run_stage` e `run_root`). A ausência dele no JSON não desliga nada. O
@@ -101,7 +123,13 @@ flux gather pr <N|URL> [--repo owner/repo] [--threads] --json 2>/dev/null
 - `--threads` só nos elos que consomem threads (review, iterate); o peek não paga esse custo.
 - O diff chega em `diff_path` (arquivo) e só vem inline (`diff`) até 32KB. **Ler o arquivo é
   decisão de quem analisa**: diff grande não entra inteiro no contexto por acidente.
-- `is_own_pr`, `ticket`, `author`, contagens de threads/comments → fatos, sem re-coleta.
+- `is_own_pr`, `ticket`, `author`, contagens de threads/comments → fatos, sem re-coleta, exceto
+  quando o elo requer prova de completude além de contagens.
+- `--threads` retorna `threads` apenas quando toda a conexão externa `reviewThreads` e todas as
+  conexões internas `comments` foram paginadas até `hasNextPage == false`. Em falha de qualquer
+  página, a CLI descarta os dados parciais, retorna `threads: null`, zera as contagens para `null` e
+  inclui `threads indisponiveis` em `degradations[]`. Uma lista vazia só prova que não há threads
+  quando `threads` é `[]` sem esse token.
 - `status: "degraded"` → as `degradations[]` nomeiam o que faltou; declarar no banner e seguir a
   regra do elo para aquela perda (ex.: threads indisponíveis no iterate é hard na prática).
 - Falha do CLI (exit 127 / não-JSON) → fallback para a sequência `gh` que o pipeline do elo já

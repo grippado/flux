@@ -59,14 +59,20 @@ jobs:
       - name: test-check-shared-refs
         run: scripts/test-check-shared-refs.sh
 
+      - name: check-public-residue
+        run: scripts/check-public-residue.sh
+
       - name: shellcheck
-        run: shellcheck plugins/flux/scripts/run.sh scripts/install-opencode.sh scripts/test-run.sh scripts/check-prune-parity.sh scripts/check-context-ascent.sh scripts/check-agents-hash.sh scripts/check-shared-refs.sh scripts/test-check-shared-refs.sh
+        run: shellcheck plugins/flux/scripts/run.sh scripts/test-run.sh scripts/check-prune-parity.sh scripts/check-context-ascent.sh scripts/check-agents-hash.sh scripts/check-shared-refs.sh scripts/test-check-shared-refs.sh plugins/flux/scripts/land-invocation.sh scripts/test-land-invocation.sh scripts/install-opencode.sh
 
       - name: awk do runner
         run: (awk --version 2>/dev/null || awk -W version 2>&1) | head -1
 
       - name: test-run
         run: scripts/test-run.sh
+
+      - name: test-land-invocation
+        run: scripts/test-land-invocation.sh
 
       - name: test-install-opencode
         run: python3 scripts/test-install-opencode.py
