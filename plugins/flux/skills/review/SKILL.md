@@ -605,6 +605,8 @@ vazio, depois do primeiro: "Responder também as threads reverificadas?"
 | `answer-reverified-threads` | Sim (Recomendado) | Executa o 8b-bis para cada thread reverificada: posta a réplica e a reação definidas pelo veredito do Passo 4b; resolve as que procedem e mantém abertas, com a justificativa, as que procedem parcialmente ou não procedem. É independente da publicação de uma review nova e não aprova a PR. | responde, reage e resolve somente threads que procedem | `reopen_candidates` não vazio |
 | `keep-reverified-threads` | Não | Não posta réplicas, não reage e não altera o estado das threads reverificadas nesta rodada. | encerra sem tocar nas threads reverificadas | sempre |
 
+**Gate pendente sem resposta:** se o gate cair no fallback numerado e ninguém responder, vale o contrato de `${FLUX_ROOT}/shared/hitl.md`, seção "Execução headless": gravar o sinal antes de encerrar, sem reescrever o schema aqui. O `kind` é o da opção recomendada: `kind` `commit-push` no 8a, `kind` `github-post` no 8b e na segunda pergunta do 8b-bis.
+
 #### 8a. PR do próprio usuário (`IS_OWN_PR == true`)
 
 Postar comentário pra si mesmo não agrega; o valor é aplicar a correção. Antes de perguntar, se a PR ainda não tiver o usuário como assignee, atribuir:
@@ -943,6 +945,8 @@ Documentos não aceitam comentário inline via API neste fluxo. Após gravar, of
 ações e réplicas já estão na rodada).
 
 #### d8a. Doc próprio (`IS_OWN_DOC == true`)
+
+Gate pendente sem resposta: `kind` `issue-write` (a opção recomendada cria issues), conforme `${FLUX_ROOT}/shared/hitl.md`, seção "Execução headless".
 
 - **Header:** `Ação no doc?`
 - **Question:** `O review de "{DOC_TITLE}" está no vault com as ações prontas. O que fazer a seguir?`
