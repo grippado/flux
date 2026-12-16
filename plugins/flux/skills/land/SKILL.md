@@ -81,8 +81,9 @@ As flags podem aparecer em qualquer posição e combinadas.
 4. **Montar** o grafo de ordem + locks de merge → refletir no painel.
 5. **Validar** regressão de subida de cada PR (contra o código real de `main`) → refletir no painel.
 5a. **Propagar** cada pilha defasada (ou todas, com `--restack`) **despachando um subagente por pilha** (fase 4a), antes de iterar as PRs dela.
-6. **Iterar** cada PR acionável **despachando um subagente por PR** (que roda `/flux:iterate --auto --once` lá dentro) para deixá-la merge-ready → atualizar a linha dela no painel com o retorno curto de cada subagente.
-7. **Pedido de review no Slack** (gatilho: PR sai de draft) → perguntar ao usuário onde postar e registrar no board.
+6. **Iterar** cada PR acionável **despachando um subagente por PR** (que roda `${FLUX_CMD}iterate --auto --once` lá dentro) para deixá-la merge-ready → atualizar a linha dela no painel com o retorno curto de cada subagente.
+6b. **Aviso aos revisores no canal de PR** (fase 4c): com o retorno de cada iterate, um GATE por PR e por grupo de revisor, e só o aceito vira rascunho.
+7. **Pedido de review no Slack** (fase 4b; gatilho: PR sai de draft) → perguntar ao usuário onde postar e registrar no board.
 8. **Consolidar** o go/no-go no board.
 9. **Watch consolidado** (default): reagendar e repetir até assentar, atualizando o board a cada tick.
 
@@ -92,9 +93,11 @@ As flags podem aparecer em qualquer posição e combinadas.
 - Não pusha `main`, não troca de branch sozinho.
 - Não cria PRs nem implementa features novas — para isso, o elo é o `${FLUX_CMD}build`.
 - Não resolve thread humana em `needs-discussion` (herda o guardrail do iterate).
+- **Na fase 4c, não posta no Slack.** O aviso aos revisores só delega ao `${FLUX_CMD}reply`, em subagente, que rascunha, e só depois de um GATE aceito por PR e por grupo. A fase 4b (pedido de review) é outra coisa: posta, sob GATE próprio.
 - Não roda escrita em repo sem checkout local: registra o bloqueio e segue.
 - **Não roda o `/flux:iterate` inline** no contexto principal (fase 4): sempre via subagente. Ver `${FLUX_ROOT}/shared/context-budget.md`.
-- **Não faz trabalho pesado na main, em fase nenhuma.** Investigar regressão (fase 3), iterar PR (fase 4) e qualquer varredura de repo vão para subagente, em paralelo. Na main ficam: descoberta via `gh` (JSON barato), grafo de ordem, board, HITL e watch. Ver `${FLUX_ROOT}/shared/fanout-discipline.md` — regra pétrea da família, como o worktree.
+- **Não roda o `${FLUX_CMD}reply` inline** (fase 4c): o `--preview` e o `--auto` vão sempre a subagente, como o iterate. Na main ficam o GATE, o preview impresso no chat e o registro.
+- **Não faz trabalho pesado na main, em fase nenhuma.** Investigar regressão (fase 3), iterar PR (fase 4) e qualquer varredura de repo vão para subagente, em paralelo. Na main ficam: descoberta via `gh` (JSON barato), grafo de ordem, board, HITL (inclusive o GATE da fase 4c, com o `reply` em subagente) e watch. Ver `${FLUX_ROOT}/shared/fanout-discipline.md` — regra pétrea da família, como o worktree.
 - **Não escreve, edita nem roda comando dentro do checkout de um segundo repo** a partir do contexto principal. O contexto principal orquestra e mantém o board; quem entra em repo é subagente.
 - Não relê o board inteiro a cada tick: atualiza a seção afetada (Regra 4 do orçamento de contexto).
 
@@ -121,6 +124,8 @@ As flags podem aparecer em qualquer posição e combinadas.
    - `KITS` = `kits` (caminhos locais de kit; origem 1 do `KIT_ROOTS`, Passo 1d do preflight, opcional)
    - `REPOS` = `repos` (lista de repos conhecidos do contexto)
    - `LINEAR_TOKEN_ENV` = `linear_token_env` e `SECRETS_FILE` = `secrets_file` (leitura da issue por API, `${FLUX_ROOT}/shared/api-first.md`; ausentes = `LINEAR_API_KEY` e `~/.secrets`)
+   - `SLACK_DIR` = `slack_directory` (diretório de alias do Slack, `${FLUX_ROOT}/shared/slack-directory.md`; só para o aviso aos revisores da fase 4c, opcional)
+   - `MCP_SLACK` = `mcp.slack` (prefixo do Slack; sem o campo, procurar na sessão um servidor que ofereça as capacidades de Slack). Só a fase 4c usa, e só para saber se há Slack na sessão
    - `WORKSPACE_ROOT` = `workspace_root`; sem o campo, o pai do diretório (`.claude/` ou `.cursor/`)
      onde o manifesto foi encontrado (ex.: manifesto em `<raiz>/.cursor/` → `WORKSPACE_ROOT=<raiz>`).
      Para valores relativos, use a base definida em `flux-context.md` no campo `workspace_root`.
@@ -132,6 +137,7 @@ As flags podem aparecer em qualquer posição e combinadas.
    - `NO_EMDASH` = `false`
    - `SPECIALISTS_ROOT` = o default de `specialists_root` da seção "Perfil genérico (sem manifesto)" de `${FLUX_ROOT}/shared/flux-context.md`
    - `REPOS` = [] (descoberta dinâmica a partir dos repos no workspace)
+   - `SLACK_DIR` = nenhum (a fase 4c não roda)
    - `WORKSPACE_ROOT` = `pwd`
 
 **ORG do GitHub:** inferir via `git -C <WORKSPACE_ROOT>/<repo> remote get-url origin` no primeiro repo com checkout disponível, extraindo o owner (`<ORG>/<repo>` na URL do remote).
@@ -301,6 +307,7 @@ literalmente este retorno, e nada além dele:
 - gates: <por gate: ok|vermelho|n/a; n/a nunca vira ok>                          # com conflito: resolvido:* ou bloqueado:gate-vermelho|lease-recusado
 - isDraft: <true|false>
 - pushed: <true|false>
+- revisores: <n/a | uma linha por revisor pessoa com thread tratada neste turno: login, grupo enderecado|aguardando, abertos N>   # n/a em PR de terceiro ou sem thread de pessoa tratada
 - bloqueios: <lista curta, ou nenhum>
 ```
 
@@ -312,6 +319,8 @@ prosa de N relatórios, o que é frágil justamente no dado que decide o go/no-g
 Proibido no retorno: diffs, conteúdo de arquivo, log de CI cru, transcrição do que foi feito.
 O contexto principal **não relê** os arquivos que o subagente tocou para conferir — confia no
 retorno; se precisar de verificação, despacha outro subagente.
+
+**Rodadas.** Ao colher o retorno de cada subagente, incrementar o `iterateRounds` daquela PR: a 1ª passada deixa `1`, alinhado com o `round` do iterate, e cada tick que despacha o iterate de novo soma um (seção 6, passo 3). Guardar `revisores` para o passo 3a, que despacha a fase 4c uma vez por grupo.
 
 **Gravar o delta do filho:** o iterate despachado com `--parent-board` não escreve board; ele devolve o delta da PR (até 5 linhas de Timeline e o resumo da rodada), que vira a seção `## 🔁 iterate · PR #N`. Quem grava é o escritor único deste board (o board-keeper com watch, a main com `--once`). Se a PR já tinha board de outro caso (achado por `case_keys`), linkar com wikilink em **🔗 Boards relacionados**; senão, `n/d`.
 
@@ -444,6 +453,100 @@ A linha `cc @<time>` **só aparece quando o post vai para `#code-review`** — n
 
 Após postar, registrar o canal usado e o link da mensagem no board (Timeline, tipo `review`). **Registro no estado:** cada PR em `prs[]` ganha os campos `wasDraft`, `reviewRequestedAt` e `reviewRequestedChannel` (para não perguntar de novo na mesma PR).
 
+### 4c. Aviso aos revisores no canal de PR (o passo 9a do iterate, tocado pelo land)
+
+O iterate despachado com `--parent-board` não roda o próprio 9a: devolve no campo `revisores` do
+retorno da fase 4 quem foi tratado e em que grupo, e o aviso é deste elo, que é quem tem canal com o
+usuário. Os grupos (`iterate-enderecado`, `iterate-aguardando`) e o `abertos` de cada revisor são os do
+passo 9a de `${FLUX_CMD}iterate`, lidos do retorno, nunca recalculados aqui; o land só soma o `abertos`
+dos revisores que restam no grupo (abaixo).
+
+**Elegibilidade e declaração.** Aplicar `${FLUX_ROOT}/shared/slack-directory.md`, seção
+"Aviso no canal de PR: elegibilidade e declaração", na ordem de motivos de lá. PR de terceiro ou sem
+revisores fica em `fora-de-escopo-do-elo`. Resolver um único servidor Slack pelo prefixo `mcp.slack`
+ou pela descoberta da sessão. Zero ou vários sem prefixo inequívoco contam como
+`sem-slack-na-sessao`; registrar o motivo concreto no board. Declarar `aviso-slack: oferecido ({intent})`
+quando houve gate e `aviso-slack: nao-aplicavel ({motivo})` quando não houve, com o primeiro motivo
+canônico. Se a fase elegível não abriu gate por falta de previews utilizáveis ou por rascunho existente,
+usar o motivo `sem-preview-aprovavel` definido no shared. A linha fecha a resposta e o relatório de tick.
+
+**Um aviso por revisor por round.** O estado é o do delivery, não o da PR: `prs[].slackNotified`
+(schema na seção 6), com `round` = o `iterateRounds` daquela PR depois do incremento da rodada que
+trouxe o revisor (a 1ª passada da fase 4 grava `1`, como o `round` do iterate). A chave é a PR mais o
+login: o mesmo revisor em duas PRs da entrega recebe uma pergunta em cada. Revisor com entrada no
+`round` corrente e sem `pendente` (rascunho salvo ou `Agora não`) sai do grupo; com `pendente`,
+continua. Depois desse filtro, o `abertos` do grupo é a soma do `abertos` dos revisores que restaram (o
+agrupamento em `enderecado` e `aguardando` continua vindo do iterate); grupo vazio não gera preview nem
+pergunta.
+
+**Pendente reabre, sem limite.** Revisor com `pendente` é reapresentado em **toda** rodada do land, sem
+limite de tentativas e sem contador: não existe número de reaberturas depois do qual o land desiste,
+descarta o pendente ou para de perguntar. Ele só deixa de ser `pendente` quando a pergunta tem resposta
+(rascunho salvo ou `Agora não`), ou quando um iterate novo traz o mesmo revisor e troca a entrada pela
+do round novo. Cada rodada é um ponto interativo novo, e o pendente volta a esta fase em todas, com o
+`grupo` e o `abertos` gravados, refazendo o preview:
+- **Com o watch:** depois do iterate de cada tick (seção 6, passo 3a), mesmo sem iterate novo naquela PR.
+- **Com `--once`:** não há tick seguinte nesta invocação. O pendente fica no estado do delivery e no
+  relatório final, e é reapresentado no passo 3a da primeira passada da próxima invocação sobre a mesma entrega; cada invocação é uma rodada nova, também sem limite. Sem `VAULT_ROOT` o estado vive só na
+  sessão (seção 6) e a invocação seguinte não enxerga o pendente: o relatório final diz isso.
+
+**Preview em subagente, um por canal candidato.** O `reply` desta fase nunca roda na main
+(`${FLUX_ROOT}/shared/context-budget.md`, Regra 2): cada chamada vai a um subagente, como o iterate da
+fase 4 (`${FLUX_ROOT}/shared/fanout-discipline.md`). Para cada PR e grupo não vazio, e para **cada
+canal** do diretório que tenha o intent do grupo, despachar um subagente que roda
+`${FLUX_CMD}reply --preview "<string>"`, com a string do passo 9a do iterate (frase de `match` literal do
+intent, nome do canal, URL completa da PR, revisores e, no `iterate-aguardando`, `abertos=<N>`). Os
+previews são independentes e vão no mesmo bloco de Task calls. O pedido de review é achado pela URL da
+PR, como manda `${FLUX_ROOT}/shared/slack-directory.md`, "Réplica na mensagem da PR".
+
+A main cria um diretório privado com `mktemp -d` por rodada e passa ao subagente um caminho
+único por repo, PR, grupo e canal. O subagente separa o preview estruturado: retorna o destino,
+a thread e os revisores, e escreve no arquivo apenas os bytes do texto renderizado, sem rótulos.
+Retorno: `canal`, `destino` e `arquivo`, ou `sem-rascunho: <motivo>`. A main usa os metadados
+no gate e lê o texto do arquivo. Retorno inválido ou despacho falho vira `sem-rascunho` com motivo
+no board. Ao terminar a rodada, remover os arquivos temporários desta rodada.
+
+**Uma pergunta por rascunho, nunca agregada.** Com os previews em mãos, abrir um GATE
+(`${FLUX_ROOT}/shared/hitl.md`, `GateSpec`; renderer conforme `${FLUX_ROOT}/shared/hitl.md`,
+"Auto-resolução por tempo") por PR e por grupo, single-select, "Avisar {revisores} da #{PR} ({repo}) no
+canal de PR?". **Antes de cada GATE, em todo harness**, imprimir no chat o preview de cada canal
+candidato, lido do arquivo (destino, thread do pedido, revisores, texto exato): é o `snapshot` da
+`GateSpec`. No Claude Code, preencher também o campo `preview` de cada opção de rascunhar com o preview
+do canal dela:
+- `Rascunhar aviso em <nome do canal>`, uma opção por canal com preview, na ordem do diretório (com um
+  canal só, é a primeira e leva `(Recomendado)`; com mais de um, nenhuma é recomendada).
+- `Agora não`.
+
+GATEs em sequência estrita, uma question por GATE (`${FLUX_ROOT}/shared/hitl.md`, "Como perguntar"): o
+seguinte só abre depois da resposta do anterior. A resposta de uma PR não decide a outra: recusa numa
+não pula a pergunta da seguinte.
+
+**Salvar em subagente.** Aceitar despacha um subagente que roda
+`${FLUX_CMD}reply --auto --expect-preview "<arquivo do canal escolhido>" "<string do canal escolhido>"`. A
+decisão foi tomada no GATE daqui, e o subagente leva a procuração de `${FLUX_ROOT}/shared/hitl.md`,
+"Subagente não tem canal com o usuário": o `reply` salva sem novo gate, e só se o texto renderizado for
+o do arquivo. O prompt exige como retorno exatamente uma das três linhas da variante `--auto` do
+`${FLUX_CMD}reply`, e o land consome só elas: `salvo: <canal> <link do rascunho>`, `draft-pendente` ou
+`sem-rascunho: <motivo>` (o desvio do preview aprovado chega como `sem-rascunho: preview mudou`).
+
+**Um rascunho por canal.** Vale a regra de `${FLUX_ROOT}/shared/slack-directory.md`, "Uma PR por
+pedido" (salva o primeiro, e o próximo espera o usuário enviar ou apagar o anterior). Nesta fase, isso
+quer dizer: depois de um `salvo` num canal nesta passada, os avisos seguintes para o mesmo canal **não**
+viram opção de rascunhar, porque já se sabe que voltariam `draft-pendente`. O canal sai das opções do
+GATE seguinte; sem canal restante, o GATE não abre, os revisores daquele grupo ficam com
+`pendente: "draft-pendente"`, e a main diz no chat quais PRs e revisores ficaram esperando qual canal.
+
+**Registro.** Por revisor do grupo, em `prs[].slackNotified[<login>]`:
+- `salvo` → `{grupo, abertos, round, recusado: false, pendente: null}`;
+- `Agora não` → `recusado: true`, `pendente: null`;
+- `draft-pendente` (do `reply`, ou do canal já usado nesta passada) e `sem-rascunho` (do preview ou do
+  salvamento) → `pendente: "draft-pendente"` ou `pendente: "sem-rascunho"`, com o motivo no board, e o
+  revisor reabre como em "Pendente reabre, sem limite". Falha de preview sem gate também é persistida.
+  A reabertura não bloqueia o restante do tick nem o encerramento por go/no-go.
+
+A persistência de cada GATE segue `${FLUX_ROOT}/shared/hitl.md`, "Registrar antes e depois", no board da
+entrega, pelo escritor único (seção 5). O estado do delivery é gravado também com `--once` (seção 6).
+
 ### 5. Board no vault (nota viva)
 
 **Escritor único.** Com o watch ligado (default), o board é mantido por um **board-keeper** — subagente nomeado, criado junto com o board e retomado por `SendMessage` a cada tick com o delta. Ver a seção do board-keeper em `${FLUX_ROOT}/shared/fanout-discipline.md`: contrato do delta, retorno de uma linha, guardrails e fallback. O keeper é dono **só deste** board, e é ele que grava o delta que cada iterate filho devolve (o filho, com `--parent-board`, não escreve board). Com `--once`, não criar keeper.
@@ -474,7 +577,7 @@ Após postar, registrar o canal usado e o link da mensagem no board (Timeline, t
     { "repo": "<ORG>/backoffice-bff", "number": 1054, "worktree": "...",
       "lastHeadSha": "", "lastCiConclusion": "null", "resolvedThreadIds": [], "iterateRounds": 0, "verdict": "safe-solo",
       "headRefName": "", "baseRefName": "main", "stackedOn": null, "retainedResolutionSha": null, "restackAttemptedAt": null, "restackBlockedBy": null, "abortedRewriteSha": null,
-      "wasDraft": true, "reviewRequestedAt": null, "reviewRequestedChannel": null }
+      "wasDraft": true, "reviewRequestedAt": null, "reviewRequestedChannel": null, "slackNotified": {} }
   ],
   "order": ["#1054", "#8057", "#1157"],
   "quietTicks": 0,
@@ -483,6 +586,13 @@ Após postar, registrar o canal usado e o link da mensagem no board (Timeline, t
   "lastTickAt": "<ISO>"
 }
 ```
+
+O estado é gravado também com `--once`, quando há `VAULT_ROOT`. Sem `VAULT_ROOT`, ele vive só na sessão,
+e o relatório final diz isso: um land seguinte não sabe, por exemplo, quem já foi avisado na fase 4c.
+
+- **`slackNotified`**: `{"<login>": {"grupo": "enderecado|aguardando", "abertos": N, "round": N, "recusado": false, "pendente": null}}`,
+  com `pendente` em `null`, `"draft-pendente"` ou `"sem-rascunho"`. É o schema do `slackNotified` do watch
+  do `${FLUX_CMD}iterate`, mais o `pendente`. Só a fase 4c grava (regra lá); nasce `{}`.
 
 Cada **tick**:
 1. **Re-descoberta** (seção 1, descoberta primária por conteúdo): rode de novo para cada ticket-id da entrega. Compare com `prs[]` do estado — qualquer PR nova (mergeada ou não) entra no painel, gera linha `descoberta` na Timeline e é anunciada no chat.
@@ -516,6 +626,11 @@ Cada **tick**:
    gate normal é a regra da seção 7 do shared ("Iterate de PR filha: quando leva `--no-rebase`"),
    com o bloqueio lido de `restackBlockedBy` no estado e o motivo no painel.
 3. Se há delta de threads numa PR (fora das de iterate suspenso, passo 2b) → despachar **um subagente** para rodar `${FLUX_CMD}iterate <url> --auto --once --parent-board "<path deste board>"` só nela (fase 4: nunca inline, mesmo no watch, porque o tick é onde o custo se acumula tick após tick; numa PR filha de aresta defasada, o `--no-rebase` segue a seção 7 de `${FLUX_ROOT}/shared/stack-propagation.md`); atualizar `resolvedThreadIds`/`lastHeadSha` a partir do retorno curto e **incrementar `iterateRounds`** dessa PR.
+3a. **Avisos da fase 4c.** Unir revisores retornados no passo 3 com pendentes carregados do estado
+da mesma entrega. Deduplicar por PR e login, priorizando o round novo, e só então montar os gates.
+Na primeira passada, inclusive com `--once`, carregar o estado persistido da seção 6 antes de
+despachar a fase 4 e executar o mesmo passo 3a depois dela. Sem vault, declarar `sem vault
+(estado da entrega nao persiste)` no banner e trabalhar com estado em memória.
 3b. **Checar transição de draft** (compare `isDraft` atual com `wasDraft` salvo). Se alguma PR virou `ready for review` neste tick, dispare a pergunta do passo 4b (agrupando por ticket) antes de seguir. Atualize `wasDraft` para o valor atual de todas as PRs.
 4. Se algum head/base mudou → recomputar ordem/regressão afetada (fases 2–3) só do que mudou.
 5. Recomputar as métricas do painel e mandar o **delta do tick ao board-keeper** por `SendMessage` (contrato do delta em `fanout-discipline.md`); é ele que atualiza o **painel no topo do board** + próximo movimento + go/no-go. A main não relê o board nem o reescreve. **Rolar o carimbo de data em TODO tick** (mesmo tick sem mudança): frontmatter `updated:` e o `**Agora:**` do TL;DR, com a mesma leitura de `date`. Atualizar o estado (`lastTickAt`).
@@ -535,7 +650,7 @@ Cada **tick**:
 - Limite de segurança: `>~6h` sem assentar → encerrar avisando (provável discussão humana/CI cronicamente vermelho).
 - Usuário interrompe.
 
-Em qualquer saída, **relatório final** no chat: ordem de merge recomendada, veredito por PR, PRs em `hold` (com motivo), threads humanas deixadas em `needs-discussion`, e o range de commits pushados durante o watch.
+Em qualquer saída, **relatório final** no chat: ordem de merge recomendada, veredito por PR, PRs em `hold` (com motivo), threads humanas deixadas em `needs-discussion`, o range de commits pushados durante o watch, e os avisos da fase 4c que ficaram pendentes (`draft-pendente` ou `sem-rascunho`, com PR, canal e motivo). Pendente da 4c não segura o assentar: o go/no-go é das PRs, e o aviso sai no relatório.
 
 ---
 
