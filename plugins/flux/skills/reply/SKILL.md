@@ -254,7 +254,7 @@ Se o verbo é `mudou` (ou a superfície é nova), executar aqui a rotina de `## 
 
 Do texto da thread, extrair:
 - **Repos citados** — casar contra a lista de `REPOS` do contexto resolvido (ou contra repos detectados localmente em `WORKSPACE_ROOT` se sem manifesto).
-- **PRs / tickets** — regex `#\d+` e `[A-Z]{2,5}-\d+` (ex.: `ENG-4122`).
+- **PRs / tickets** — regex `#\d+` e `\b[A-Z]{2,10}-\d+\b` (ex.: `ENG-4122`).
 - **Claims** — as afirmações que pedem embasamento de código.
 - **`PERGUNTAS_ABERTAS`** — as perguntas e dúvidas dirigidas a quem responde, deixadas pelo interlocutor na mensagem que motivou esta rodada, **verbatim** ("Não sei se entendo isso aqui", "Tem alguma sugestão de como fazer?"). Cada uma exige resposta própria no rascunho. Pergunta retórica ou já respondida na thread não entra.
 
@@ -347,7 +347,7 @@ rascunho e conferir, uma a uma, que **nenhuma** destas formas aparece fora de um
 
 - `` `<algo>.<ext>:<numero>` `` — citação de código nua.
 - `` `#<numero>` `` ou `#<numero>` solto — PR nua.
-- `[A-Z]{2,5}-\d+` fora de link — ticket nu.
+- `\b[A-Z]{2,10}-\d+\b` fora de link — ticket nu.
 
 Achou alguma: **resolver o link e reescrever antes de salvar**. Não resolveu (repo sem checkout, SHA
 indisponível): tirar os backticks de citação daquele trecho, dizer em uma frase por que não há link, e
