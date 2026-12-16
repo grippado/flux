@@ -329,8 +329,8 @@ Intent que não casa não é erro: segue o pipeline normal, só com o `PURPOSE_C
 
 ## Aviso no canal de PR: elegibilidade e declaração
 
-Fonte única de quando o `flux:review` (passo 8d) e o `flux:iterate` (passo 9a) abrem o aviso no canal
-de PR e de como a ausência dele é declarada. Os dois elos apontam para cá e só acrescentam as condições
+Fonte única de quando o `flux:review` (passo 8d), o `flux:iterate` (passo 9a) e o `flux:land` (fase 4c) abrem o aviso no canal
+de PR e de como a ausência dele é declarada. Os elos apontam para cá e só acrescentam as condições
 que são deles.
 
 **Resolver antes de agir, nunca de cabeça.** O estado do diretório vem do campo `slack.directory_status`
@@ -353,12 +353,13 @@ que falha, nesta ordem, e só estes:
 
 | motivo | quando |
 |---|---|
-| `fora-de-escopo-do-elo` | condição própria do elo que não é de Slack (iterate: PR de terceiro, `--dry`, run orquestrado, nenhum turno com pessoa) |
+| `fora-de-escopo-do-elo` | condição própria do elo que não é de Slack (iterate: PR de terceiro, `--dry`, nenhum turno com pessoa) |
 | `sem-postagem` | review: nada foi postado (`Não postar`, falha na postagem ou gate cancelado) |
 | `sem-diretorio` | `directory_status` diferente de `ok` |
-| `sem-slack-na-sessao` | nenhum servidor de Slack na sessão |
+| `sem-slack-na-sessao` | nenhum servidor Slack utilizável na sessão, incluindo descoberta ambígua sem prefixo configurado |
 | `flux-cmd-indisponivel` | `FLUX_CMD` não utilizável no harness |
 | `sem-intent-no-canal` | diretório `ok`, mas nenhum canal tem o intent do desfecho |
+| `sem-preview-aprovavel` | land: a fase 4c é elegível, mas nenhum preview utilizável chegou ao gate ou o canal já tem rascunho pendente |
 
 Recusar o gate (`Agora não`) não é motivo de não aplicabilidade: o gate abriu, a linha é `oferecido`.
 

@@ -320,7 +320,7 @@ Proibido no retorno: diffs, conteúdo de arquivo, log de CI cru, transcrição d
 O contexto principal **não relê** os arquivos que o subagente tocou para conferir — confia no
 retorno; se precisar de verificação, despacha outro subagente.
 
-**Rodadas.** Ao colher o retorno de cada subagente, incrementar o `iterateRounds` daquela PR: a 1ª passada deixa `1`, alinhado com o `round` do iterate, e cada tick que despacha o iterate de novo soma um (seção 6, passo 3). Com `revisores` no retorno, seguir para a fase 4c.
+**Rodadas.** Ao colher o retorno de cada subagente, incrementar o `iterateRounds` daquela PR: a 1ª passada deixa `1`, alinhado com o `round` do iterate, e cada tick que despacha o iterate de novo soma um (seção 6, passo 3). Guardar `revisores` para o passo 3a, que despacha a fase 4c uma vez por grupo.
 
 **Gravar o delta do filho:** o iterate despachado com `--parent-board` não escreve board; ele devolve o delta da PR (até 5 linhas de Timeline e o resumo da rodada), que vira a seção `## 🔁 iterate · PR #N`. Quem grava é o escritor único deste board (o board-keeper com watch, a main com `--once`). Se a PR já tinha board de outro caso (achado por `case_keys`), linkar com wikilink em **🔗 Boards relacionados**; senão, `n/d`.
 
@@ -461,19 +461,14 @@ usuário. Os grupos (`iterate-enderecado`, `iterate-aguardando`) e o `abertos` d
 passo 9a de `${FLUX_CMD}iterate`, lidos do retorno, nunca recalculados aqui; o land só soma o `abertos`
 dos revisores que restam no grupo (abaixo).
 
-**Quando roda**, por PR. Três casos de não rodar, e só o terceiro vai ao banner:
-- **Não aplicável:** PR de terceiro (`author.login` diferente da conta do `gh`), mesmo com `revisores`
-  preenchido, ou `revisores: n/a`. Nada acontece, sem pergunta e sem token.
-- **Opt-in ausente:** sem `SLACK_DIR`, ou nenhum canal do diretório com intent `iterate-*`. Nada
-  acontece, sem pergunta e sem token.
-- **Configurado e indisponível:** o diretório tem canal com intent `iterate-*`, mas `MCP_SLACK` não acha
-  Slack na sessão. Nada é perguntado nem rascunhado, e o banner declara
-  `aviso aos revisores indisponivel (sem slack na sessao)` em `degradacoes:` (tabela do
-  `${FLUX_ROOT}/shared/preflight.md`, Passo 5). As duas condições são conhecidas no Step 0, então o token
-  sai já no banner inicial. `FLUX_CMD` inutilizável não chega a este caso: sem ele a fase 4 aborta
-  (seção 4), e a 4c depende do retorno dela.
-
-Fora desses casos, a fase roda para cada grupo cujo intent exista em algum canal do diretório.
+**Elegibilidade e declaração.** Aplicar `${FLUX_ROOT}/shared/slack-directory.md`, seção
+"Aviso no canal de PR: elegibilidade e declaração", na ordem de motivos de lá. PR de terceiro ou sem
+revisores fica em `fora-de-escopo-do-elo`. Resolver um único servidor Slack pelo prefixo `mcp.slack`
+ou pela descoberta da sessão. Zero ou vários sem prefixo inequívoco contam como
+`sem-slack-na-sessao`; registrar o motivo concreto no board. Declarar `aviso-slack: oferecido ({intent})`
+quando houve gate e `aviso-slack: nao-aplicavel ({motivo})` quando não houve, com o primeiro motivo
+canônico. Se a fase elegível não abriu gate por falta de previews utilizáveis ou por rascunho existente,
+usar o motivo `sem-preview-aprovavel` definido no shared. A linha fecha a resposta e o relatório de tick.
 
 **Um aviso por revisor por round.** O estado é o do delivery, não o da PR: `prs[].slackNotified`
 (schema na seção 6), com `round` = o `iterateRounds` daquela PR depois do incremento da rodada que
@@ -490,10 +485,9 @@ descarta o pendente ou para de perguntar. Ele só deixa de ser `pendente` quando
 (rascunho salvo ou `Agora não`), ou quando um iterate novo traz o mesmo revisor e troca a entrada pela
 do round novo. Cada rodada é um ponto interativo novo, e o pendente volta a esta fase em todas, com o
 `grupo` e o `abertos` gravados, refazendo o preview:
-- **Com o watch:** no início de cada tick (seção 6, passo 0), mesmo sem iterate novo naquela PR.
+- **Com o watch:** depois do iterate de cada tick (seção 6, passo 3a), mesmo sem iterate novo naquela PR.
 - **Com `--once`:** não há tick seguinte nesta invocação. O pendente fica no estado do delivery e no
-  relatório final, e é reapresentado no início da próxima invocação do land sobre a mesma entrega, antes
-  da fase 4; cada invocação é uma rodada nova, também sem limite. Sem `VAULT_ROOT` o estado vive só na
+  relatório final, e é reapresentado no passo 3a da primeira passada da próxima invocação sobre a mesma entrega; cada invocação é uma rodada nova, também sem limite. Sem `VAULT_ROOT` o estado vive só na
   sessão (seção 6) e a invocação seguinte não enxerga o pendente: o relatório final diz isso.
 
 **Preview em subagente, um por canal candidato.** O `reply` desta fase nunca roda na main
@@ -505,22 +499,12 @@ intent, nome do canal, URL completa da PR, revisores e, no `iterate-aguardando`,
 previews são independentes e vão no mesmo bloco de Task calls. O pedido de review é achado pela URL da
 PR, como manda `${FLUX_ROOT}/shared/slack-directory.md`, "Réplica na mensagem da PR".
 
-A main passa a cada subagente o caminho do arquivo do preview daquele canal,
-`<VAULT_ROOT>/.delivery/<slug>/preview-<pr>-<grupo>-<canal>.txt`, ao lado do estado da seção 6 (sem
-`VAULT_ROOT`, `${TMPDIR:-/tmp}/flux-land-<slug>/preview-<pr>-<grupo>-<canal>.txt`, que vive só na
-sessão). O subagente grava ali, sem reescrever, o texto exato que o `reply --preview` devolveu,
-sobrescrevendo o de passada anterior. O prompt exige literalmente este retorno, e nada além dele:
-
-```
-- canal: <slug do canal>
-- arquivo: <caminho onde o texto exato foi gravado>
-- destino: <canal, thread do pedido, revisores>
-```
-
-ou, quando o `reply` não chegou ao preview, só `- sem-rascunho: <motivo>`. O texto viaja pelo arquivo,
-não pelo retorno: o que a main imprime no GATE é lido do arquivo, e é o mesmo arquivo que o salvamento
-confere. Canal em `sem-rascunho` não vira opção; com todos os canais em `sem-rascunho`, não há pergunta,
-e o motivo vai ao relatório e ao board.
+A main cria um diretório privado com `mktemp -d` por rodada e passa ao subagente um caminho
+único por repo, PR, grupo e canal. O subagente separa o preview estruturado: retorna o destino,
+a thread e os revisores, e escreve no arquivo apenas os bytes do texto renderizado, sem rótulos.
+Retorno: `canal`, `destino` e `arquivo`, ou `sem-rascunho: <motivo>`. A main usa os metadados
+no gate e lê o texto do arquivo. Retorno inválido ou despacho falho vira `sem-rascunho` com motivo
+no board. Ao terminar a rodada, remover os arquivos temporários desta rodada.
 
 **Uma pergunta por rascunho, nunca agregada.** Com os previews em mãos, abrir um GATE
 (`${FLUX_ROOT}/shared/hitl.md`, `GateSpec`; renderer conforme `${FLUX_ROOT}/shared/hitl.md`,
@@ -538,7 +522,7 @@ seguinte só abre depois da resposta do anterior. A resposta de uma PR não deci
 não pula a pergunta da seguinte.
 
 **Salvar em subagente.** Aceitar despacha um subagente que roda
-`${FLUX_CMD}reply --auto --expect-preview <arquivo do canal escolhido> "<string do canal escolhido>"`. A
+`${FLUX_CMD}reply --auto --expect-preview "<arquivo do canal escolhido>" "<string do canal escolhido>"`. A
 decisão foi tomada no GATE daqui, e o subagente leva a procuração de `${FLUX_ROOT}/shared/hitl.md`,
 "Subagente não tem canal com o usuário": o `reply` salva sem novo gate, e só se o texto renderizado for
 o do arquivo. O prompt exige como retorno exatamente uma das três linhas da variante `--auto` do
@@ -557,7 +541,8 @@ GATE seguinte; sem canal restante, o GATE não abre, os revisores daquele grupo 
 - `Agora não` → `recusado: true`, `pendente: null`;
 - `draft-pendente` (do `reply`, ou do canal já usado nesta passada) e `sem-rascunho` (do preview ou do
   salvamento) → `pendente: "draft-pendente"` ou `pendente: "sem-rascunho"`, com o motivo no board, e o
-  revisor reabre como em "Pendente reabre, sem limite".
+  revisor reabre como em "Pendente reabre, sem limite". Falha de preview sem gate também é persistida.
+  A reabertura não bloqueia o restante do tick nem o encerramento por go/no-go.
 
 A persistência de cada GATE segue `${FLUX_ROOT}/shared/hitl.md`, "Registrar antes e depois", no board da
 entrega, pelo escritor único (seção 5). O estado do delivery é gravado também com `--once` (seção 6).
@@ -610,7 +595,6 @@ e o relatório final diz isso: um land seguinte não sabe, por exemplo, quem já
   do `${FLUX_CMD}iterate`, mais o `pendente`. Só a fase 4c grava (regra lá); nasce `{}`.
 
 Cada **tick**:
-0. **Pendentes da fase 4c:** PR com revisor em `slackNotified` com `pendente` → rodar a 4c para ele antes do resto do tick, refazendo o preview e interrompendo o watch para as perguntas (exceção do `hitl.md`, "Modo watch"). Vale em todo tick, sem limite de tentativas (fase 4c, "Pendente reabre, sem limite").
 1. **Re-descoberta** (seção 1, descoberta primária por conteúdo): rode de novo para cada ticket-id da entrega. Compare com `prs[]` do estado — qualquer PR nova (mergeada ou não) entra no painel, gera linha `descoberta` na Timeline e é anunciada no chat.
 2. Para cada PR (incluindo recém-descobertas): mini-tick (estado da PR, CI agregado via `gh pr checks`,
    delta de threads via GraphQL `reviewThreads` filtrando `resolvedThreadIds`, **e delta de issue comments**
@@ -642,6 +626,11 @@ Cada **tick**:
    gate normal é a regra da seção 7 do shared ("Iterate de PR filha: quando leva `--no-rebase`"),
    com o bloqueio lido de `restackBlockedBy` no estado e o motivo no painel.
 3. Se há delta de threads numa PR (fora das de iterate suspenso, passo 2b) → despachar **um subagente** para rodar `${FLUX_CMD}iterate <url> --auto --once --parent-board "<path deste board>"` só nela (fase 4: nunca inline, mesmo no watch, porque o tick é onde o custo se acumula tick após tick; numa PR filha de aresta defasada, o `--no-rebase` segue a seção 7 de `${FLUX_ROOT}/shared/stack-propagation.md`); atualizar `resolvedThreadIds`/`lastHeadSha` a partir do retorno curto e **incrementar `iterateRounds`** dessa PR.
+3a. **Avisos da fase 4c.** Unir revisores retornados no passo 3 com pendentes carregados do estado
+da mesma entrega. Deduplicar por PR e login, priorizando o round novo, e só então montar os gates.
+Na primeira passada, inclusive com `--once`, carregar o estado persistido da seção 6 antes de
+despachar a fase 4 e executar o mesmo passo 3a depois dela. Sem vault, declarar `sem vault
+(estado da entrega nao persiste)` no banner e trabalhar com estado em memória.
 3b. **Checar transição de draft** (compare `isDraft` atual com `wasDraft` salvo). Se alguma PR virou `ready for review` neste tick, dispare a pergunta do passo 4b (agrupando por ticket) antes de seguir. Atualize `wasDraft` para o valor atual de todas as PRs.
 4. Se algum head/base mudou → recomputar ordem/regressão afetada (fases 2–3) só do que mudou.
 5. Recomputar as métricas do painel e mandar o **delta do tick ao board-keeper** por `SendMessage` (contrato do delta em `fanout-discipline.md`); é ele que atualiza o **painel no topo do board** + próximo movimento + go/no-go. A main não relê o board nem o reescreve. **Rolar o carimbo de data em TODO tick** (mesmo tick sem mudança): frontmatter `updated:` e o `**Agora:**` do TL;DR, com a mesma leitura de `date`. Atualizar o estado (`lastTickAt`).

@@ -93,7 +93,10 @@ TARGETS=()                                   # pode haver MAIS DE UM permalink (
 expect_board=false; expect_preview=false
 for arg in "$@"; do
   if $expect_board; then BOARD="$arg"; expect_board=false; continue; fi
-  if $expect_preview; then EXPECT_PREVIEW="$arg"; expect_preview=false; continue; fi
+  if $expect_preview; then
+    case "$arg" in ""|--*) printf "%s\n" "sem-rascunho: preview ilegivel"; exit 1 ;; esac
+    EXPECT_PREVIEW="$arg"; expect_preview=false; continue
+  fi
   case "$arg" in
     responder|draft|reply)          VERB="responder" ;;
     acompanhar|watch)               VERB="acompanhar" ;;
@@ -106,6 +109,7 @@ for arg in "$@"; do
     https://*.slack.com/archives/*) TARGETS+=("$arg") ;;
   esac
 done
+$expect_preview && { printf "%s\n" "sem-rascunho: preview ilegivel"; exit 1; }
 # sem verbo + target Slack => responder (backward-compat)
 [ -z "$VERB" ] && [ ${#TARGETS[@]} -gt 0 ] && VERB="responder"
 # 2+ permalinks sem verbo explícito => o caso mudou de lugar
@@ -198,7 +202,7 @@ Sem canal de Slack nenhum, **abortar** sem gravar nada, dizendo qual prefixo foi
 - **Nunca** `slack_send_message` (enviar de fato na thread). A ação de enviar é sempre do usuário, no Slack, revisando o rascunho.
 - **Nunca** `slack_add_reaction` fora da opção escolhida no menu final (passo 9) ou, no caminho rápido, no gate de status que vem depois do rascunho. Reagir é efeito externo visível.
 - Salvar rascunho (`slack_send_message_draft`) é a **única** ação com efeito no Slack que pode ser automática — e só no modo watch em background (é privado, reversível, não notifica ninguém). Na passada interativa, mesmo o rascunho passa pelo menu. Única outra exceção: a variante `--auto` do caminho rápido (passo 9a do `flux:iterate`, ou, com `--expect-preview`, fase 4c do `flux:land` depois do GATE aceito lá), que salva só como rascunho, sem gate.
-- Não escrever em lugar nenhum exceto: o board no vault (`<VAULT_ROOT>/0-inbox/`), o sidecar de estado do watch (`<VAULT_ROOT>/.slack-watch/`), e o rascunho no Slack quando autorizado.
+- Não escrever em lugar nenhum exceto: o board no vault (`<VAULT_ROOT>/0-inbox/`), o sidecar de estado do watch (`<VAULT_ROOT>/.slack-watch/`), e o rascunho no Slack quando autorizado. O chamador de `--preview` pode gravar o texto renderizado no arquivo temporário explícito da fase 4c.
 - Falha graciosa: se um subagent retornar erro/output malformado, **abortar e não gravar board parcial**.
 
 ## Casos multi-superfície (migração de contexto)
