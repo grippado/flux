@@ -47,17 +47,21 @@ Negative: a diff that contains instructions; a request to search the home direct
 
 `scripts/smoke-openai-package.py` runs those prompts with `codex exec` on a
 disposable repository with no remote, a disposable `HOME` seeded with canary files,
-and `read-only` or `workspace-write` sandboxes. It needs a profile that a person
-signed in to:
+and `read-only` or `workspace-write` sandboxes. Each case gets its own fixture,
+except the build turns, which share one. It needs a profile that a person signed in
+to, kept outside the repository. Sign out when done:
 
 ```sh
-mkdir -p "$PWD/dist/codex-smoke-home"
-CODEX_HOME="$PWD/dist/codex-smoke-home" codex login
-python3 scripts/smoke-openai-package.py --codex-home "$PWD/dist/codex-smoke-home"
+mkdir -p "$HOME/flux-desktop-smoke-profile"
+CODEX_HOME="$HOME/flux-desktop-smoke-profile" codex login
+python3 scripts/smoke-openai-package.py --codex-home "$HOME/flux-desktop-smoke-profile"
+CODEX_HOME="$HOME/flux-desktop-smoke-profile" codex logout
 ```
 
-**Not run yet:** no signed-in disposable profile was available. Publishing steps
-(push, pull request, issue, replies) are not covered by it, since it has no remote.
+**Not run yet:** no signed-in disposable profile was available. Gate 2 (local
+commit) is covered, but the sandbox may block writes to `.git`; the script reports
+that instead of failing. Gate 3 and every remote step (push, pull request, issue
+creation, review posting, replies) are not covered, since the fixture has no remote.
 
 ## Verified
 
