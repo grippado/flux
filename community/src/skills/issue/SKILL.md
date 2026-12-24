@@ -1,0 +1,23 @@
+---
+name: issue
+description: "Draft a tracker issue from a description, thread or notes the user provided, anchored in the code they shared. The draft stays in chat for the user to copy. Creates nothing in any tracker."
+---
+
+# issue
+
+Write an issue someone can pick up without asking what it means.
+
+{{guardrails}}
+
+## Steps
+
+1. If there is no request yet, ask for it and stop.
+2. Use the title rule in the reference at the end of this file and its sections for
+   the type: feature, bug or spike. The reference is written in Portuguese;
+   translate section names into the user's language.
+3. In the code grounding section, mark each point as confirmed, partial or without
+   evidence. Cite `file:line` only for code the user provided. Do not build links
+   you cannot verify.
+4. Return the draft and say that nothing was created.
+
+{{reference}}
