@@ -1,0 +1,22 @@
+name: openai-package
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Pacote desktop da OpenAI
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: build
+        run: python3 scripts/build-openai-package.py
+      - name: check
+        run: python3 -I scripts/check-openai-package.py dist/flux-openai.zip
+      - name: negative cases
+        run: python3 scripts/test-openai-package.py
