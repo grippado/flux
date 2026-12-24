@@ -22,7 +22,7 @@ material the user hands over, and nothing that runs.
 | `refine` | scope signals and bands | specialists, board file, grill loop |
 | `peek` | badges and review checklist | git and pull request access, subagent |
 | `review` | badges, checklist, status | specialists, posting, approval, saved report |
-| `issue` | title rule and sections | tracker creation, code search |
+| `issue` | sections by type; the title rule is written for this edition | tracker creation, code search |
 
 `build`, `iterate`, `land`, `reply`, `chain`, `map`, `equip` and `probe` are not
 included: each one is defined by running or writing something.
