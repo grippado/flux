@@ -24,6 +24,13 @@ Only what the command you invoked needs, on the machine it runs on:
 - the repository's own instructions (`AGENTS.md`, `CLAUDE.md`, `.claude/`)
 - a context manifest (`flux-context.json`), if you created one
 - notes in your own vault, when a command persists to one
+- agent and plug-in directories under your home directory, when `map`, `equip` or a
+  review looks for the agents and context installed on your machine
+- paths of your harness session transcripts (`~/.claude/projects/`), recorded in the
+  `provenance` block described below when a vault context is configured
+- an API token, when a command needs one for a tracker, quality gate or telemetry
+  service you configured: from the environment variable named in your manifest, or
+  from the secrets file it points to (default `~/.secrets`)
 
 ## What leaves your machine, and when
 
@@ -33,6 +40,8 @@ it uses your credentials and speaks to the services you already use:
 | tool | what it reaches |
 |------|-----------------|
 | `git`, `gh` | your Git remote, typically GitHub |
+| `curl`, the `sentry` CLI | only when a command needs them and you have configured the service: the Linear API, a SonarCloud or SonarQube quality gate, Sentry and Datadog (`probe`) |
+| review comments posted to GitHub | the comment text may embed badge images from `img.shields.io` and links to `pullpo.io`, which readers of the comment reach through GitHub |
 | MCP servers you configured | only the services you connected, such as an issue tracker or a chat workspace |
 | the web reading tool of your harness | only the web URLs you include when you run `prospect`, opened as you sent them, including redirects issued by that server (which may lead to another host); it does not search the web or follow links found in pages |
 | the model provider of your harness | the conversation itself, under that provider's own terms |
@@ -40,9 +49,14 @@ it uses your credentials and speaks to the services you already use:
 Flux adds nothing to those requests and routes nothing through any service of its
 own.
 
-**Nothing is published without you saying so.** Posting to GitHub, creating an
-issue in a tracker, sending a message in chat and merging are all gated on your
-explicit approval. A command may draft; you decide whether it is sent.
+**Who decides what is written elsewhere.** Posting a review and creating an issue
+ask for your approval first. No command sends a chat message or merges a pull
+request; `reply` only saves drafts. One command acts more on its own: `iterate`,
+invoked on a pull request, applies fixes, replies to and resolves review threads,
+commits and pushes to that pull request's branch. Its first pass shows you the plan
+and asks; with `--auto`, and in the follow-up rounds of its watch, it does this
+without asking again. Use `--dry` for a read-only draft and `--once` to turn the
+watch off.
 
 ## What Flux writes
 
@@ -129,3 +143,4 @@ file's commits in the repository.
 ## Contact
 
 Open an issue at [github.com/grippado/flux/issues](https://github.com/grippado/flux/issues).
+See also [SUPPORT.md](SUPPORT.md) and [TERMS.md](TERMS.md).
