@@ -1,0 +1,20 @@
+{
+  "name": "flux-drafts",
+  "displayName": "Flux Drafts",
+  "version": "0.1.0",
+  "description": "Pre-briefs, refinements, quick looks, reviews and issue drafts from the material you provide. Markdown instructions only: runs nothing, writes nothing, posts nothing.",
+  "author": {
+    "name": "Gabriel Gripp",
+    "email": "550632+grippado@users.noreply.github.com",
+    "url": "https://github.com/grippado"
+  },
+  "homepage": "https://github.com/grippado/flux/tree/main/community/flux-drafts",
+  "repository": "https://github.com/grippado/flux",
+  "license": "MIT",
+  "keywords": ["code-review", "issue", "requirements", "planning"],
+  "icon": "./icon.png",
+  "documentationUrl": "https://github.com/grippado/flux/blob/main/community/flux-drafts/README.md",
+  "supportUrl": "https://github.com/grippado/flux/blob/main/community/flux-drafts/SUPPORT.md",
+  "privacyPolicyUrl": "https://github.com/grippado/flux/blob/main/community/flux-drafts/PRIVACY.md",
+  "termsOfServiceUrl": "https://github.com/grippado/flux/blob/main/community/flux-drafts/TERMS.md"
+}
