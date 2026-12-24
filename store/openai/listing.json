@@ -3,7 +3,7 @@
   "interface": {
     "displayName": "Flux",
     "shortDescription": "One workflow. Every harness.",
-    "longDescription": "Flux is a family of thirteen developer workflows for Git repositories: prospect, probe, refine, issue, build, peek, review, iterate, land, reply, chain, map and equip. It needs a local desktop session: the workflows read your repository, run git and, when you have them, gh and other tools you authenticated, and write files where you allow it. On the Codex runtime land is unavailable, chain stops before executing and the iterate watch does not run. Some commands write to your services with your credentials; iterate can push to a pull request branch.",
+    "longDescription": "Flux is a family of thirteen developer workflows for Git repositories: prospect, probe, refine, issue, build, peek, review, iterate, land, reply, chain, map and equip. It needs a local desktop session: the workflows read your repository, run git and, when you have them, gh and other tools you authenticated, and write files where you allow it. On the Codex runtime land is unavailable, chain stops before executing and the iterate watch does not run. With your credentials, build pushes a branch and opens a draft pull request, and iterate commits and pushes without asking before each write.",
     "developerName": "Gabriel Gripp",
     "category": "Developer Tools",
     "capabilities": ["Interactive", "Read", "Write", "CodeReview"],
@@ -23,7 +23,7 @@
   "translations": {
     "pt-BR": {
       "subtitle": "Um fluxo, todo harness.",
-      "description": "Flux é uma família de treze fluxos de trabalho para repositórios Git: prospect, probe, refine, issue, build, peek, review, iterate, land, reply, chain, map e equip. Exige uma sessão desktop local: os fluxos leem o repositório, rodam git e, quando existirem, gh e outras ferramentas que você autenticou, e gravam arquivos onde você permitir. No runtime do Codex o land é indisponível, o chain para antes de executar e o watch do iterate não roda. Alguns comandos escrevem nos seus serviços com as suas credenciais; o iterate pode fazer push na branch de uma PR."
+      "description": "Flux é uma família de treze fluxos de trabalho para repositórios Git: prospect, probe, refine, issue, build, peek, review, iterate, land, reply, chain, map e equip. Exige uma sessão desktop local: os fluxos leem o repositório, rodam git e, quando existirem, gh e outras ferramentas que você autenticou, e gravam arquivos onde você permitir. No runtime do Codex o land é indisponível, o chain para antes de executar e o watch do iterate não roda. Com as suas credenciais, o build faz push e abre PR draft, e o iterate commita e faz push sem perguntar antes de cada escrita."
     }
   }
 }

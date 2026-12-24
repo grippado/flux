@@ -49,14 +49,26 @@ it uses your credentials and speaks to the services you already use:
 Flux adds nothing to those requests and routes nothing through any service of its
 own.
 
-**Who decides what is written elsewhere.** Posting a review and creating an issue
-ask for your approval first. No command sends a chat message or merges a pull
-request; `reply` only saves drafts. One command acts more on its own: `iterate`,
-invoked on a pull request, applies fixes, replies to and resolves review threads,
-commits and pushes to that pull request's branch. Its first pass shows you the plan
-and asks; with `--auto`, and in the follow-up rounds of its watch, it does this
-without asking again. Use `--dry` for a read-only draft and `--once` to turn the
-watch off.
+**Who decides what is written elsewhere.** It depends on the command. No command
+merges a pull request.
+
+These ask before they write: `review` before posting, approving or committing fixes
+to your own pull request; `issue` before creating issues; `equip` before writing
+agent files or opening its pull request; `land` before posting a review request to
+a Slack channel you pick. That `land` step is the one place where a chat message is
+sent; `reply` only saves drafts.
+
+These write once you invoke them, without asking before each write:
+
+- `build` produces code, commits, pushes a branch and opens a draft pull request,
+  usually through your repository's own workflow command, which may do more
+- `iterate` applies fixes, replies to and resolves review threads, commits and
+  pushes to the pull request's branch. Its first pass shows the plan and asks; with
+  `--auto` and in the follow-up rounds of its watch it does not ask again. It may
+  push a mechanical conflict resolution with `--force-with-lease`. `--dry` is
+  read-only and `--once` turns the watch off
+- `land` runs `iterate` on each pull request of a delivery and, unless you pass
+  `--no-restack`, rewrites stacked branches with `--force-with-lease`
 
 ## What Flux writes
 

@@ -30,8 +30,9 @@ A missing tool is either reported and degrades the workflow or stops it.
 - Approval gates appear as numbered choices you answer in the chat.
 - The package asks for no extra permissions. Your sandbox and approval settings
   apply; do not turn them off to use it.
-- `iterate` can commit, push and resolve review threads with your credentials. Use
-  `--dry` for a read-only draft.
+- With your credentials, `build` pushes a branch and opens a draft pull request,
+  and `iterate` commits, pushes and resolves review threads without asking before
+  each write. Use `iterate --dry` for a read-only draft.
 
 ## Examples
 
@@ -69,8 +70,9 @@ Sessão desktop com shell e sistema de arquivos locais. Ferramentas na tabela ac
   watch do `iterate` não roda.
 - Os gates de aprovação aparecem como opções numeradas, respondidas no chat.
 - O pacote não pede permissão extra. Valem o seu sandbox e as suas aprovações.
-- O `iterate` pode commitar, fazer push e resolver threads com as suas credenciais.
-  Use `--dry` para um rascunho somente leitura.
+- Com as suas credenciais, o `build` faz push de uma branch e abre PR draft, e o
+  `iterate` commita, faz push e resolve threads sem perguntar antes de cada
+  escrita. Use `iterate --dry` para um rascunho somente leitura.
 
 ## Exemplos
 

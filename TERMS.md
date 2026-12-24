@@ -27,7 +27,7 @@ You are responsible for:
 - the commits, pushes, comments and issues made with your credentials
 - having the right to process the code and data you point Flux at
 
-Some commands act without asking before every write. [PRIVACY.md](PRIVACY.md) says
+Some commands, such as `build` and `iterate`, act without asking before every write. [PRIVACY.md](PRIVACY.md) says
 which.
 
 ## Third parties

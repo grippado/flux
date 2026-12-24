@@ -30,7 +30,9 @@ repository itself still carries them.
 | filesystem | the repository in use, git worktrees beside it, the notes vault named by the user, `~/.flux/runs` with `--record`, agent and plug-in directories under the home directory, transcript paths recorded in note provenance |
 | credentials | the user's own CLIs and connectors; API tokens from a named environment variable or `~/.secrets` |
 | data sent to the publisher | none |
-| remote writes | review comments and issues after approval; `iterate` also commits, pushes and resolves threads, without asking again in `--auto` and watch rounds; `reply` saves drafts only |
+| remote writes after approval | review posting, approval or fix commits (`review`); issues (`issue`); agent files and their pull request (`equip`); a Slack review request (`land`, unavailable on Codex) |
+| remote writes on invocation | `build` commits, pushes and opens a draft pull request; `iterate` commits, pushes (also `--force-with-lease` for mechanical conflicts) and resolves threads, without asking again in `--auto` and watch rounds; `land` rewrites stacked branches with `--force-with-lease` |
+| chat | `reply` saves drafts only; no verb merges a pull request |
 | permissions | the package sets none and does not include the `flux` command line, whose launcher skips permission prompts by default |
 
 ## Known limits on the Codex runtime
@@ -76,8 +78,12 @@ None of these expected results has been observed with a model yet.
 2. **No model run.** Disposable profiles have no login and no credential was
    copied into them.
 3. **ChatGPT desktop app** was not tested, only the Codex CLI.
-4. **Layout.** `shared/`, `agents/` and `scripts/` sit at the package root. No
-   documented rule forbids it; the portal scan has not seen it.
+4. **Layout and wording.** OpenAI's guide for converting Claude plugins says to
+   turn `agents/` into skills and to replace Claude-specific references in skill
+   instructions. This package keeps `agents/` at the root, read as instruction
+   files by `shared/codex-compat.md`, and keeps the references to Claude, Cursor
+   and Codex. The portal may require both changes. `shared/` and `scripts/` at the
+   root have not been seen by the portal scan either.
 5. **URLs.** `SUPPORT.md`, `TERMS.md` and the updated `PRIVACY.md` are linked on
    `main`, so they exist only after this change is merged.
 6. **Publisher identity verification** and the `Apps Management Write` role are

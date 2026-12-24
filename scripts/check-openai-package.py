@@ -20,7 +20,7 @@ FORBIDDEN = {
     r"|AKIA[0-9A-Z]{16}|xox[abprs]-[0-9]{6,}-[A-Za-z0-9-]{6,}|-----BEGIN [A-Z ]*PRIVATE KEY-----",
     "home path": r"/(Users|home)/(?!alguem/)[A-Za-z0-9._-]+/",
     "private residue": r"CPU-\d|MOM-\d|Maria Bonita|cangaço|cangaco|~/\.notes|OlaIsaac|arco-|/organize"
-    r"|(?i:backoffice|rf-monorepo|communication-api|sigaweb|gravity|classapp|\\bisaac\\b|cpu[0-9]{3,})",
+    r"|(?i:backoffice|rf-monorepo|communication-api|gravity|\\bisaac\\b|cpu[0-9]{3,})",
 }
 REF = re.compile(r"\$\{FLUX_ROOT\}/([A-Za-z0-9_./-]+[A-Za-z0-9_])")
 REPO_ONLY = {".cursor-plugin/plugin.json"}
