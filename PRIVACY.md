@@ -155,4 +155,3 @@ file's commits in the repository.
 ## Contact
 
 Open an issue at [github.com/grippado/flux/issues](https://github.com/grippado/flux/issues).
-See also [SUPPORT.md](SUPPORT.md) and [TERMS.md](TERMS.md).

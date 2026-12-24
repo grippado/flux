@@ -1,0 +1,59 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "flux-desktop",
+  "version": "0.1.0",
+  "description": "Repository workflows with explicit approval before every write: prospect, refine, issue, peek, review, build and iterate.",
+  "author": {
+    "name": "Gabriel Gripp",
+    "email": "550632+grippado@users.noreply.github.com",
+    "url": "https://github.com/grippado"
+  },
+  "homepage": "https://grippado.github.io/flux/",
+  "repository": "https://github.com/grippado/flux",
+  "license": "MIT",
+  "keywords": [
+    "code-review",
+    "pull-request",
+    "workflow",
+    "git",
+    "planning"
+  ],
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": true,
+      "interface": {
+        "displayName": "Flux Desktop",
+        "shortDescription": "Repo work with approvals",
+        "longDescription": "Seven workflows for one Git repository at a time: prospect, refine, issue, peek, review, build and iterate. Each is instructions the model follows in a local desktop session, using git and, for pull requests and issues you name, the GitHub CLI you signed in to. They read only that repository and change nothing by default: editing, committing, pushing, posting and replying each wait for your typed approval. The rules are instructions to the model, so your sandbox and approval settings remain the enforcement. This is a reduced edition of the open source Flux plugin.",
+        "developerName": "Gabriel Gripp",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Interactive",
+          "Read",
+          "Write",
+          "CodeReview"
+        ],
+        "websiteURL": "https://grippado.github.io/flux/",
+        "supportURL": "https://github.com/grippado/flux/blob/main/store/openai/plugin/SUPPORT.md",
+        "privacyPolicyURL": "https://github.com/grippado/flux/blob/main/store/openai/plugin/PRIVACY.md",
+        "termsOfServiceURL": "https://github.com/grippado/flux/blob/main/store/openai/plugin/TERMS.md",
+        "defaultPrompt": [
+          "Use Flux Desktop peek on my uncommitted changes.",
+          "Use Flux Desktop refine to plan this change before coding.",
+          "Use Flux Desktop issue to draft a bug from this description."
+        ],
+        "brandColor": "#8B5CF6",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      },
+      "publication": {
+        "translations": {
+          "pt-BR": {
+            "subtitle": "Seu repo, com aprovações",
+            "description": "Sete fluxos para um repositório Git por vez: prospect, refine, issue, peek, review, build e iterate. Cada um é um conjunto de instruções que o modelo segue numa sessão desktop local, usando git e, para PRs e issues que você indicar, a CLI do GitHub em que você já entrou. Leem só aquele repositório e não mudam nada por padrão: editar, commitar, fazer push, publicar e responder esperam a sua aprovação digitada. As regras são instruções ao modelo, então quem garante são o seu sandbox e as suas aprovações. É uma edição reduzida do plugin Flux de código aberto."
+          }
+        }
+      }
+    }
+  }
+}

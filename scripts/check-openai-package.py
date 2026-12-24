@@ -4,26 +4,40 @@ import re
 import struct
 import sys
 import zipfile
+from pathlib import Path
 
-SKILLS = {
-    "build", "chain", "equip", "issue", "iterate", "land", "map",
-    "peek", "probe", "prospect", "refine", "reply", "review",
-}
+ROOT = Path(__file__).resolve().parent.parent
+SKILLS = {"build", "issue", "iterate", "peek", "prospect", "refine", "review"}
 ALLOWED = re.compile(
-    r"^(plugin\.json|\.codex-plugin/plugin\.json|\.claude-plugin/plugin\.json|README\.md|LICENSE"
-    r"|assets/icon\.png|skills/[a-z-]+/SKILL\.md|shared/[a-z0-9-]+\.md|agents/[a-z0-9-]+\.md"
-    r"|scripts/(iterate-watch-gate|l3-pr|land-invocation|run)\.sh)$"
+    r"^(plugin\.json|README\.md|LICENSE|PRIVACY\.md|TERMS\.md|SUPPORT\.md"
+    r"|assets/icon\.png|skills/[a-z-]+/SKILL\.md)$"
 )
-FORBIDDEN = {
-    "permission bypass flag": r"--dangerously-[a-z-]+|bypassPermissions",
+
+
+def residue():
+    source = (ROOT / "scripts" / "check-public-residue.sh").read_text(encoding="utf-8")
+    found = re.search(r"^PATTERN='(.+)'$", source, re.M)
+    if not found:
+        raise SystemExit("check-openai-package: residue pattern not found")
+    return found.group(1)
+
+
+EVERYWHERE = {
     "credential": r"gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}"
     r"|AKIA[0-9A-Z]{16}|xox[abprs]-[0-9]{6,}-[A-Za-z0-9-]{6,}|-----BEGIN [A-Z ]*PRIVATE KEY-----",
-    "home path": r"/(Users|home)/(?!alguem/)[A-Za-z0-9._-]+/",
-    "private residue": r"CPU-\d|MOM-\d|Maria Bonita|cangaço|cangaco|~/\.notes|OlaIsaac|arco-|/organize"
-    r"|(?i:backoffice|rf-monorepo|communication-api|gravity|\\bisaac\\b|cpu[0-9]{3,})",
+    "home path": r"/(Users|home)/[A-Za-z0-9._-]+/",
+    "private residue": residue(),
 }
-REF = re.compile(r"\$\{FLUX_ROOT\}/([A-Za-z0-9_./-]+[A-Za-z0-9_])")
-REPO_ONLY = {".cursor-plugin/plugin.json"}
+SKILL_ONLY = {
+    "other harness reference": r"(?i)\bclaude\b|\bcursor\b|\banthropic\b|CLAUDE\.md",
+    "home directory access": r"(?i)~/|\$HOME\b|home directory",
+    "session log access": r"(?i)transcript|chat history|session log",
+    "secret access": r"(?i)\.secrets\b|[A-Z]+_TOKEN\b|API[ _]key|keychain",
+    "bypass": r"(?i)--dangerously|bypass|--yolo|danger-full-access",
+    "history rewrite": r"(?i)--force|force[- ]push",
+    "chat posting": r"(?i)slack",
+    "full plugin runtime": r"\$\{FLUX_|\.flux/|\bshared/|\bagents/",
+}
 URLS = ("websiteURL", "supportURL", "privacyPolicyURL", "termsOfServiceURL")
 
 
@@ -57,14 +71,20 @@ def check(path):
             text[name] = data.decode("utf-8")
         except UnicodeDecodeError:
             errors.append("not UTF-8 text: " + name)
-    for label, pattern in FORBIDDEN.items():
+    for label, pattern in EVERYWHERE.items():
         for name, body in text.items():
             if re.search(pattern, body):
                 errors.append(label + ": " + name)
+    rules = (ROOT / "store" / "openai" / "ground-rules.md").read_text(encoding="utf-8")
     for name, body in text.items():
-        for ref in REF.findall(body):
-            if ref not in files and ref not in REPO_ONLY and ref != "...":
-                errors.append("unresolved reference in %s: %s" % (name, ref))
+        if not name.startswith("skills/"):
+            continue
+        if body.count(rules) != 1:
+            errors.append("ground rules missing or altered: " + name)
+        rest = body.replace(rules, "")
+        for label, pattern in SKILL_ONLY.items():
+            if re.search(pattern, rest):
+                errors.append(label + ": " + name)
 
     found = {n.split("/")[1] for n in files if n.startswith("skills/")}
     if found != SKILLS:
@@ -84,21 +104,17 @@ def check(path):
 
     try:
         root = json.loads(text["plugin.json"])
-        legacy = json.loads(text[".codex-plugin/plugin.json"])
-        claude = json.loads(text[".claude-plugin/plugin.json"])
         ext = root["extensions"]["com.openai"]
         face = ext["interface"]
     except (KeyError, ValueError) as exc:
         return errors + ["manifest unreadable: %r" % exc]
 
-    if not (root["name"] == legacy["name"] == claude["name"]):
-        errors.append("manifest names differ")
-    if not (root["version"] == legacy["version"] == claude["version"]):
-        errors.append("manifest versions differ")
-    if ext.get("requires_local_executor") is not True or legacy.get("requires_local_executor") is not True:
+    if root.get("name") != "flux-desktop":
+        errors.append("unexpected package name")
+    if ext.get("requires_local_executor") is not True:
         errors.append("requires_local_executor must be true")
     for key in ("apps", "hooks", "mcpServers"):
-        if key in ext or key in root or key in legacy:
+        if key in ext or key in root:
             errors.append("skills-only package declares " + key)
     limits = {"displayName": 30, "shortDescription": 30, "longDescription": 4000, "developerName": 80}
     for key, limit in limits.items():

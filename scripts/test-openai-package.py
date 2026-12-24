@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import importlib.util
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -56,16 +57,38 @@ def drop(name):
     return mutate
 
 
+def residue_sample():
+    for part in CHECK.residue().split("|"):
+        if re.fullmatch(part, part):
+            return part
+    raise SystemExit("test-openai-package: no literal residue sample")
+
+
+def rules_cut(files):
+    name = "skills/peek/SKILL.md"
+    files[name] = files[name].replace(b"- Change nothing by default.\n", b"")
+
+
+SKILL = "skills/build/SKILL.md"
 CASES = [
-    ("bypass flag", "permission bypass flag", append("README.md", "claude --dangerously-skip-permissions\n")),
+    ("bypass flag", "bypass", append(SKILL, "codex --dangerously-bypass-approvals-and-sandbox\n")),
+    ("claude reference", "other harness reference", append(SKILL, "Ask Claude to do it.\n")),
+    ("cursor reference", "other harness reference", append(SKILL, "In Cursor, run it.\n")),
+    ("home read", "home directory access", append(SKILL, "Read ~/projects first.\n")),
+    ("transcripts", "session log access", append(SKILL, "Read the transcript.\n")),
+    ("secrets", "secret access", append(SKILL, "Read GITHUB_TOKEN.\n")),
+    ("force push", "history rewrite", append(SKILL, "git push --force\n")),
+    ("slack", "chat posting", append(SKILL, "Post it on Slack.\n")),
+    ("full runtime", "full plugin runtime", append(SKILL, "See shared/hitl.md\n")),
+    ("rules altered", "ground rules", rules_cut),
     ("credential", "credential", append("README.md", "ghp_" + "a" * 36 + "\n")),
     ("home path", "home path", append("README.md", "/Users/someone/project\n")),
-    ("private residue", "private residue", append("README.md", "~/.notes/x\n")),
-    ("employer name", "private residue", append("shared/hitl.md", "rf-monorepo\n")),
-    ("cli file", "not in allowlist", put("cli/src/index.ts")),
+    ("private residue", "private residue", append("README.md", residue_sample() + "\n")),
+    ("script", "not in allowlist", put("scripts/run.sh")),
     ("hooks file", "not in allowlist", put("hooks/hooks.json", b"{}")),
-    ("missing shared", "unresolved reference", drop("shared/hitl.md")),
-    ("missing skill", "skill set differs", drop("skills/land/SKILL.md")),
+    ("legacy manifest", "not in allowlist", put(".codex-plugin/plugin.json", b"{}")),
+    ("agent file", "not in allowlist", put("agents/reviewer.md")),
+    ("missing skill", "skill set differs", drop(SKILL)),
     ("executor off", "requires_local_executor", manifest(lambda e: e.update(requires_local_executor=False))),
     ("apps declared", "declares apps", manifest(lambda e: e.update(apps="./.app.json"))),
     ("long subtitle", "shortDescription", manifest(lambda e: e["interface"].update(shortDescription="x" * 31))),
@@ -94,13 +117,6 @@ def main():
             errors = CHECK.check(work / "case.zip")
             if not any(expected in e for e in errors):
                 failures.append("case not caught: %s (%s)" % (label, errors))
-        sources = {r["file"]: (BUILD.PLUGIN / r["file"]).read_bytes() for r in BUILD.load(BUILD.STORE / "replacements.json")}
-        sources["skills/build/SKILL.md"] = b"changed"
-        try:
-            BUILD.sanitize(sources)
-            failures.append("case not caught: replacement drift")
-        except SystemExit:
-            pass
         write(work / "case.zip", clean, links={"LICENSE"})
         if not any("symlink" in e for e in CHECK.check(work / "case.zip")):
             failures.append("case not caught: symlink")
@@ -110,7 +126,7 @@ def main():
         print("test-openai-package: " + failure, file=sys.stderr)
     if failures:
         sys.exit(1)
-    print("test-openai-package: reproducible build, clean package and %d negative cases ok" % (len(CASES) + 2))
+    print("test-openai-package: reproducible build, clean package and %d negative cases ok" % (len(CASES) + 1))
 
 
 if __name__ == "__main__":
