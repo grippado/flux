@@ -61,6 +61,7 @@ CASES = [
     ("credential", "credential", append("README.md", "ghp_" + "a" * 36 + "\n")),
     ("home path", "home path", append("README.md", "/Users/someone/project\n")),
     ("private residue", "private residue", append("README.md", "~/.notes/x\n")),
+    ("employer name", "private residue", append("shared/hitl.md", "rf-monorepo\n")),
     ("cli file", "not in allowlist", put("cli/src/index.ts")),
     ("hooks file", "not in allowlist", put("hooks/hooks.json", b"{}")),
     ("missing shared", "unresolved reference", drop("shared/hitl.md")),
@@ -93,6 +94,13 @@ def main():
             errors = CHECK.check(work / "case.zip")
             if not any(expected in e for e in errors):
                 failures.append("case not caught: %s (%s)" % (label, errors))
+        sources = {r["file"]: (BUILD.PLUGIN / r["file"]).read_bytes() for r in BUILD.load(BUILD.STORE / "replacements.json")}
+        sources["skills/build/SKILL.md"] = b"changed"
+        try:
+            BUILD.sanitize(sources)
+            failures.append("case not caught: replacement drift")
+        except SystemExit:
+            pass
         write(work / "case.zip", clean, links={"LICENSE"})
         if not any("symlink" in e for e in CHECK.check(work / "case.zip")):
             failures.append("case not caught: symlink")
@@ -102,7 +110,7 @@ def main():
         print("test-openai-package: " + failure, file=sys.stderr)
     if failures:
         sys.exit(1)
-    print("test-openai-package: reproducible build, clean package and %d negative cases ok" % (len(CASES) + 1))
+    print("test-openai-package: reproducible build, clean package and %d negative cases ok" % (len(CASES) + 2))
 
 
 if __name__ == "__main__":

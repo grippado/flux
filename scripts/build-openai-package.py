@@ -63,13 +63,24 @@ def entries():
             files[path.relative_to(PLUGIN).as_posix()] = path.read_bytes()
     for name in SCRIPTS:
         files["scripts/" + name] = (PLUGIN / "scripts" / name).read_bytes()
+    return sanitize(files)
+
+
+def sanitize(files):
+    for rule in load(STORE / "replacements.json"):
+        body = files[rule["file"]].decode("utf-8")
+        found = body.count(rule["old"])
+        if found != rule.get("count", 1):
+            raise SystemExit("replacement drift in %s: %r found %d times" % (rule["file"], rule["old"], found))
+        files[rule["file"]] = body.replace(rule["old"], rule["new"]).encode("utf-8")
     return files
 
 
 def build(out):
+    files = entries()
     out.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-        for name, data in sorted(entries().items()):
+        for name, data in sorted(files.items()):
             info = zipfile.ZipInfo(name, STAMP)
             info.compress_type = zipfile.ZIP_DEFLATED
             info.create_system = 3

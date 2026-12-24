@@ -1,0 +1,17 @@
+[
+  {"file": "agents/datadog-prospector.md", "old": "communication-api", "new": "orders-api"},
+  {"file": "agents/datadog-prospector.md", "old": "POST /medias", "new": "POST /orders"},
+  {"file": "shared/issue-template.md", "old": "`backoffice: garantir registro duplo de\ncomponente Gravity`", "new": "`acme-web: garantir registro duplo de\ncomponente compartilhado`"},
+  {"file": "shared/issue-template.md", "old": "agendamento de comunicado", "new": "agendamento de convite"},
+  {"file": "shared/flux-context.md", "old": "backoffice-bff", "new": "acme-bff"},
+  {"file": "shared/context-budget.md", "old": "(worktree do backoffice, backoffice de novo por\noutro caminho, rf-monorepo raiz, worktree do rf-monorepo)", "new": "(worktree do acme-web, acme-web de novo por\noutro caminho, acme-monorepo raiz, worktree do acme-monorepo)"},
+  {"file": "shared/context-budget.md", "old": "rf-monorepo e backoffice", "new": "um monorepo e uma SPA"},
+  {"file": "skills/build/SKILL.md", "old": "backoffice-bff", "new": "acme-bff", "count": 2},
+  {"file": "skills/land/SKILL.md", "old": "[ENG-4262] Ajusta visual do banner de ativação de notificações < backoffice", "new": "[ENG-102] Ajusta o banner de boas-vindas < acme-web"},
+  {"file": "skills/land/SKILL.md", "old": "[ENG-4262] Ajusta visual do banner de ativação de notificações < rf-monorepo", "new": "[ENG-102] Ajusta o banner de boas-vindas < acme-monorepo"},
+  {"file": "skills/land/SKILL.md", "old": "<ORG>/backoffice-bff", "new": "<ORG>/acme-bff"},
+  {"file": "skills/land/SKILL.md", "old": "ENG-4335 ENG-4262 ENG-4261", "new": "ENG-101 ENG-102 ENG-103"},
+  {"file": "skills/land/SKILL.md", "old": "\"ENG-4335\", \"ENG-4262\", \"ENG-4261\"", "new": "\"ENG-101\", \"ENG-102\", \"ENG-103\""},
+  {"file": "skills/land/SKILL.md", "old": "cpu4335", "new": "eng101", "count": 2},
+  {"file": "skills/probe/SKILL.md", "old": "a escola reclamou", "new": "o cliente reclamou"}
+]

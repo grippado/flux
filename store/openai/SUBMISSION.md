@@ -14,6 +14,11 @@ python3 scripts/test-openai-package.py
 The ZIP is reproducible on the same Python and zlib. Upload path in the portal:
 Create plugin, Skills only, Upload ZIP.
 
+The plugin in the repository uses example repository names, ticket ids and one log
+anecdote taken from a work environment. `replacements.json` swaps them for invented
+ones at build time, and the build fails if a canonical line changes. The public
+repository itself still carries them.
+
 ## Facts for the review form
 
 | question | answer |
