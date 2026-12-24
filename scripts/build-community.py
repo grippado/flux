@@ -38,13 +38,6 @@ SCOPE_SIGNALS = (
 )
 
 ISSUE_FORMAT = (
-    ("shared/issue-template.md", "## Título", (
-        ("`[contexto]: [verbo de ação] [assunto]`, em PT-BR.",
-         "`[contexto]: [verbo de ação] [assunto]`, no idioma da resposta."),
-        ("`backoffice: garantir registro duplo de\ncomponente Gravity`",
-         "`acme-web: garantir registro duplo de\ncomponente compartilhado`"),
-        ("agendamento de comunicado", "agendamento de convite"),
-    )),
     ("shared/issue-template.md", "## Seções por tipo", (
         ("Herdadas do `to-issue` (`.../core/skills/to-issue/references/{tipo}.md`), com a seção de "
          "embasamento\ninserida logo após a principal.",

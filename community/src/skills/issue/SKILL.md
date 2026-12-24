@@ -12,12 +12,14 @@ Write an issue someone can pick up without asking what it means.
 ## Steps
 
 1. If there is no request yet, ask for it and stop.
-2. Use the title rule in the reference at the end of this file and its sections for
-   the type: feature, bug or spike. The reference is written in Portuguese;
-   translate section names into the user's language.
-3. In the code grounding section, mark each point as confirmed, partial or without
+2. Title: `[area]: [action verb] [subject]`. It names the subject, reads on its own
+   in a list, and has no ticket number, type prefix, symbol name or file name.
+3. Use the sections in the reference at the end of this file for the type: feature,
+   bug or spike. The reference is written in Portuguese; translate section names
+   into the user's language.
+4. In the code grounding section, mark each point as confirmed, partial or without
    evidence. Cite `file:line` only for code the user provided. Do not build links
    you cannot verify.
-4. Return the draft and say that nothing was created.
+5. Return the draft and say that nothing was created.
 
 {{reference}}

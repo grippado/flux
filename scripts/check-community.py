@@ -12,14 +12,21 @@ BUILD = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(BUILD)
 
 TEXT_LIMIT = 500 * 1024
+def residue():
+    source = (Path(__file__).resolve().parent / "check-public-residue.sh").read_text(encoding="utf-8")
+    found = re.search(r"^PATTERN='(.+)'$", source, re.M)
+    if not found:
+        raise SystemExit("check-community: residue pattern not found")
+    return found.group(1)
+
+
 FORBIDDEN = {
     "executable instruction": r"```(?:bash|sh|zsh|shell|console|python|js|javascript|ts)?\s*\n[^\n]*"
     r"\b(?:curl|wget|npx|pip|npm|git|gh) |\b(?:curl|wget|npx|bunx|uvx) |\bpip3? install\b|--dangerously-",
     "environment or home reference": r"\$\{|\$HOME|CLAUDE_PLUGIN_ROOT|~/|/(?:Users|home)/[A-Za-z0-9._-]+",
     "credential": r"gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}"
     r"|AKIA[0-9A-Z]{16}|xox[abprs]-[0-9]{6,}-[A-Za-z0-9-]{6,}|-----BEGIN [A-Z ]*PRIVATE KEY-----",
-    "private residue": r"(?i:backoffice|rf-monorepo|communication-api|gravity|\bisaac\b"
-    r"|cpu-?[0-9]{3,}|cangaco|cangaço|OlaIsaac|arco-)",
+    "private residue": residue(),
 }
 URL = re.compile(r"(?:https?|wss?|ftp)://[^\s)>\"`]+")
 ALLOWED_URL = "https://github.com/grippado"

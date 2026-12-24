@@ -9,10 +9,10 @@ Write an issue someone can pick up without asking what it means.
 
 ## Ground rules
 
-- Work only with what the user explicitly gives you for this task: pasted text,
-  attached files, and files or a diff they name. Do not go looking for more: no
-  directory scans, no home directory, no chat history, no memory, no other
-  repositories.
+- Work only from material that is already in this conversation: text the user
+  pasted and files the user attached. Do not call any tool to get more.
+- When the user gives a path, a file name, a folder or a link instead of the
+  content, do not open it. Ask them to paste or attach the content.
 - Do not run commands or code, install anything, open links or search the web, call
   connectors or delegate to other agents.
 - Do not create, edit or delete files, and do not post, send, commit or publish
@@ -33,32 +33,17 @@ Write an issue someone can pick up without asking what it means.
 ## Steps
 
 1. If there is no request yet, ask for it and stop.
-2. Use the title rule in the reference at the end of this file and its sections for
-   the type: feature, bug or spike. The reference is written in Portuguese;
-   translate section names into the user's language.
-3. In the code grounding section, mark each point as confirmed, partial or without
+2. Title: `[area]: [action verb] [subject]`. It names the subject, reads on its own
+   in a list, and has no ticket number, type prefix, symbol name or file name.
+3. Use the sections in the reference at the end of this file for the type: feature,
+   bug or spike. The reference is written in Portuguese; translate section names
+   into the user's language.
+4. In the code grounding section, mark each point as confirmed, partial or without
    evidence. Cite `file:line` only for code the user provided. Do not build links
    you cannot verify.
-4. Return the draft and say that nothing was created.
+5. Return the draft and say that nothing was created.
 
 ## Reference: Formato de issue
-
-### Título
-
-`[contexto]: [verbo de ação] [assunto]`, no idioma da resposta. Ex.: `acme-web: garantir registro duplo de
-componente compartilhado`, `flux: mostrar banners coloridos nos comentários de review`. Sem em-dash.
-
-**Gate de legibilidade do título.** O título é o que aparece na lista do board, e é por ele que alguém
-de produto decide se a issue interessa. Ele continua técnico — não vira marketing — mas tem que
-entregar o contexto sozinho. Antes de propor o título, checar:
-
-- **Passa no teste da lista:** lido fora da issue, sem o corpo ao lado, dá pra dizer o que muda e onde.
-- **Diz o assunto, não só a operação.** `ajustar handler` e `corrigir bug do fluxo` reprovam: dizem que
-  algo muda, não o quê. `bloquear envio duplicado no agendamento de convite` passa.
-- **Sigla e nome interno só quando são o vocabulário real do time.** `BFF`, `SDD` passam; um nome de
-  símbolo (`useFooBarProvider`) ou de arquivo no título reprova — isso é corpo, não título.
-- **Sem número de ticket, sem prefixo de tipo** (`[BUG]`, `feat:`): o tracker já carrega isso, e no
-  título eles roubam o espaço do que interessa.
 
 ### Seções por tipo
 

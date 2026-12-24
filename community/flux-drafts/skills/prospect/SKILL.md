@@ -9,10 +9,10 @@ Gather what is already known before anyone designs a solution.
 
 ## Ground rules
 
-- Work only with what the user explicitly gives you for this task: pasted text,
-  attached files, and files or a diff they name. Do not go looking for more: no
-  directory scans, no home directory, no chat history, no memory, no other
-  repositories.
+- Work only from material that is already in this conversation: text the user
+  pasted and files the user attached. Do not call any tool to get more.
+- When the user gives a path, a file name, a folder or a link instead of the
+  content, do not open it. Ask them to paste or attach the content.
 - Do not run commands or code, install anything, open links or search the web, call
   connectors or delegate to other agents.
 - Do not create, edit or delete files, and do not post, send, commit or publish

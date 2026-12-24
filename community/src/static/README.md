@@ -12,7 +12,7 @@ and everything it produces is a reply in your conversation.
 | `prospect` | an idea, thread or ticket | a pre-briefing with open decisions and gaps |
 | `refine` | a request, and code if you have it | a scope check, then PRD, TRD and slice plan, or a proposed cut |
 | `peek` | a diff, snippet or document | a quick summary and comments |
-| `review` | a diff or files | comments by severity, a checklist and a status |
+| `review` | a pasted diff or attached files | comments by severity, a checklist and a status |
 | `issue` | a description or notes | an issue draft to copy into your tracker |
 
 ## Examples
@@ -42,7 +42,8 @@ permission settings are what enforce access.
 
 ## Troubleshooting
 
-- It asks for material: paste the text or diff, or attach or name the file.
+- It asks for material: paste the text or diff, or attach the file. It does not
+  open paths or links.
 - A review says context is missing: share the neighbouring file it names.
 - The answer comes in the wrong language: say which one you want.
 

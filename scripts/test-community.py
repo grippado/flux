@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import importlib.util
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -43,6 +44,13 @@ def manifest(change):
     return mutate
 
 
+def residue_sample():
+    for part in CHECK.residue().split("|"):
+        if re.fullmatch(part, part):
+            return part
+    raise SystemExit("test-community: no literal residue sample")
+
+
 CASES = [
     ("script file", "not in allowlist", put("scripts/run.sh", b"echo\n")),
     ("hooks file", "not in allowlist", put("hooks/hooks.json", b"{}")),
@@ -51,7 +59,7 @@ CASES = [
     ("command", "executable instruction", append("README.md", "curl https://github.com/grippado/x\n")),
     ("home", "environment or home reference", append("README.md", "~/.claude/projects\n")),
     ("credential", "credential", append("README.md", "ghp_" + "a" * 36 + "\n")),
-    ("employer name", "private residue", append("README.md", "rf-monorepo\n")),
+    ("shared residue pattern", "private residue", append("README.md", residue_sample() + "\n")),
     ("external url", "external URL", append("README.md", "https://example.com/rules\n")),
     ("broken link", "broken link", append("README.md", "[x](NOPE.md)\n")),
     ("reference file", "self-contained", append("skills/peek/SKILL.md", "Read references/x.md\n")),

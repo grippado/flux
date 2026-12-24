@@ -6,9 +6,8 @@ telemetry or connectors.
 **Collected by the publisher:** nothing. Nothing is sent to the author, and there is
 no endpoint that could receive it.
 
-**Read:** only the material you give Claude for the task, such as pasted text, an
-attachment or a file you name. The instructions tell Claude not to look for anything
-else.
+**Read:** only text you paste and files you attach to the conversation. The
+instructions tell Claude not to call tools and not to open paths or links.
 
 **Stored:** nothing by the plug-in. Your conversation is kept by the product you use
 Claude in.
