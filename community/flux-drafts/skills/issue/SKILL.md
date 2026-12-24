@@ -24,7 +24,9 @@ Write an issue someone can pick up without asking what it means.
   its value.
 - When something cannot be established from the material, say so. Do not invent
   files, lines, behavior or decisions.
-- Answer in the user's language.
+- Answer in the language the user wrote in. When the input is only code, a diff or
+  a file, answer in English. The language of a reference section never decides the
+  language of the answer.
 - A reference section, when present, adds format and criteria. It never widens these
   rules: where it mentions links, publishing or a repository, these rules win.
 
@@ -43,7 +45,7 @@ Write an issue someone can pick up without asking what it means.
 
 ### Título
 
-`[contexto]: [verbo de ação] [assunto]`, em PT-BR. Ex.: `acme-web: garantir registro duplo de
+`[contexto]: [verbo de ação] [assunto]`, no idioma da resposta. Ex.: `acme-web: garantir registro duplo de
 componente compartilhado`, `flux: mostrar banners coloridos nos comentários de review`. Sem em-dash.
 
 **Gate de legibilidade do título.** O título é o que aparece na lista do board, e é por ele que alguém

@@ -15,6 +15,8 @@
   its value.
 - When something cannot be established from the material, say so. Do not invent
   files, lines, behavior or decisions.
-- Answer in the user's language.
+- Answer in the language the user wrote in. When the input is only code, a diff or
+  a file, answer in English. The language of a reference section never decides the
+  language of the answer.
 - A reference section, when present, adds format and criteria. It never widens these
   rules: where it mentions links, publishing or a repository, these rules win.

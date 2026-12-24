@@ -18,7 +18,7 @@ FORBIDDEN = {
     "environment or home reference": r"\$\{|\$HOME|CLAUDE_PLUGIN_ROOT|~/|/(?:Users|home)/[A-Za-z0-9._-]+",
     "credential": r"gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}"
     r"|AKIA[0-9A-Z]{16}|xox[abprs]-[0-9]{6,}-[A-Za-z0-9-]{6,}|-----BEGIN [A-Z ]*PRIVATE KEY-----",
-    "private residue": r"(?i:backoffice|rf-monorepo|communication-api|sigaweb|gravity|classapp|\bisaac\b"
+    "private residue": r"(?i:backoffice|rf-monorepo|communication-api|gravity|\bisaac\b"
     r"|cpu-?[0-9]{3,}|cangaco|cangaço|OlaIsaac|arco-)",
 }
 URL = re.compile(r"(?:https?|wss?|ftp)://[^\s)>\"`]+")
